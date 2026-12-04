@@ -20,6 +20,79 @@ x_server_running() {
     fi
 }
 
+# How long one Xorg attempt may take to accept connections. Laptops with two GPUs can need well over
+# ten seconds while the kernel wakes the second chip; /etc/default/amadeos-dm may change it.
+XORG_READY_TIMEOUT=30
+if [ -f /etc/default/amadeos-dm ]; then
+    . /etc/default/amadeos-dm
+fi
+XORG_FALLBACK_DIR=/usr/share/amadeos/xorg
+XORG_STDERR_LOG=/var/log/amadeos-xorg.log
+# Exit status that tells systemd not to restart the service (RestartPreventExitStatus in the unit):
+# Xorg failed with every configuration, and restarting would only loop.
+EXIT_NO_X=78
+
+x_responds() {
+    # The socket appears early in Xorg's start, before the graphics driver is ready: only an answer
+    # from the server counts. timeout keeps a hanging server from blocking the wait loop.
+    if command -v xset >/dev/null 2>&1; then
+        timeout 3 xset -q -display :0 >/dev/null 2>&1
+    else
+        [ -e "/tmp/.X11-unix/X0" ]
+    fi
+}
+
+stop_xorg() {
+    kill "$1" 2>/dev/null || return 0
+    for _ in $(seq 1 50); do
+        kill -0 "$1" 2>/dev/null || return 0
+        sleep 0.1
+    done
+    kill -9 "$1" 2>/dev/null || true
+    wait "$1" 2>/dev/null || true
+}
+
+# start_xorg <label> [Xorg options...]: starts Xorg on :0/vt7 and waits until it answers. On success
+# XORG_PID is set; on failure the server is stopped, its log kept as /var/log/Xorg.0.log.<label>, and the
+# error lines of that log are shown in the journal and on the console.
+start_xorg() {
+    label="$1"
+    shift
+    echo "[amadeos-dm] Starting Xorg display server on vt7 ($label)..."
+    echo "=== $(date '+%F %T') Xorg attempt: $label ===" >>"$XORG_STDERR_LOG"
+    Xorg :0 vt7 -auth "$XAUTH_FILE" -nolisten tcp -background none "$@" >>"$XORG_STDERR_LOG" 2>&1 &
+    XORG_PID=$!
+
+    waited=0
+    while [ "$waited" -lt $((XORG_READY_TIMEOUT * 10)) ]; do
+        if ! kill -0 "$XORG_PID" 2>/dev/null; then
+            wait "$XORG_PID" 2>/dev/null && status=0 || status=$?
+            echo "[amadeos-dm] Xorg ($label) exited with status $status after $((waited / 10)) s"
+            break
+        fi
+        if x_responds; then
+            echo "[amadeos-dm] Xorg ($label) is ready on :0 after $((waited / 10)) s"
+            return 0
+        fi
+        sleep 0.2
+        waited=$((waited + 2))
+    done
+
+    if kill -0 "$XORG_PID" 2>/dev/null; then
+        echo "[amadeos-dm] Xorg ($label) did not answer within ${XORG_READY_TIMEOUT} s, stopping it"
+        stop_xorg "$XORG_PID"
+    fi
+    XORG_PID=""
+    if [ -f /var/log/Xorg.0.log ]; then
+        cp -f /var/log/Xorg.0.log "/var/log/Xorg.0.log.$label" 2>/dev/null || true
+        echo "[amadeos-dm] Errors from /var/log/Xorg.0.log.$label:"
+        grep -E '\((EE|WW)\)' "/var/log/Xorg.0.log.$label" | grep -v 'Markers:' | tail -n 15 \
+            | sed 's/^/[amadeos-dm]   /' || true
+    fi
+    rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
+    return 1
+}
+
 # Start Xorg server on vt7 if not already active
 if ! x_server_running; then
     echo "[amadeos-dm] Creating X authorization cookie..."
@@ -27,30 +100,23 @@ if ! x_server_running; then
     (umask 077 && : > "$XAUTH_FILE")
     xauth -q -f "$XAUTH_FILE" add :0 . "$(mcookie)"
 
-    echo "[amadeos-dm] Starting Xorg display server on vt7..."
-    Xorg :0 vt7 -auth "$XAUTH_FILE" -nolisten tcp -background none >/var/log/amadeos-xorg.log 2>&1 &
-    XORG_PID=$!
-
-    # Wait for Xorg to be ready and accept connections
-    READY=0
-    for i in $(seq 1 60); do
-        if [ -e "/tmp/.X11-unix/X0" ]; then
-            if command -v xset >/dev/null 2>&1; then
-                if xset -q -display :0 >/dev/null 2>&1; then
-                    echo "[amadeos-dm] Xorg is ready and responding on :0 (iteration $i)"
-                    READY=1
-                    break
-                fi
-            else
-                READY=1
-                break
-            fi
+    # Automatic configuration first; if it fails (typically a second GPU whose driver hangs or crashes),
+    # the generic modesetting driver on the boot GPU alone, then the firmware framebuffer.
+    if start_xorg auto; then
+        :
+    elif start_xorg modesetting -config "$XORG_FALLBACK_DIR/fallback-modesetting.conf"; then
+        echo "[amadeos-dm] Running with the fallback configuration (modesetting on the boot GPU only)"
+    elif start_xorg fbdev -config "$XORG_FALLBACK_DIR/fallback-fbdev.conf"; then
+        echo "[amadeos-dm] Running with the fallback configuration (firmware framebuffer)"
+    else
+        echo "[amadeos-dm] ERROR: Xorg could not be started with any configuration."
+        echo "[amadeos-dm] The login screen stays off; log in on the text console (Ctrl+Alt+F1)."
+        echo "[amadeos-dm] Logs: /var/log/Xorg.0.log.auto, /var/log/Xorg.0.log.modesetting,"
+        echo "[amadeos-dm]       /var/log/Xorg.0.log.fbdev, $XORG_STDERR_LOG, journalctl -b -u amadeos-dm"
+        if command -v chvt >/dev/null 2>&1; then
+            chvt 1 2>/dev/null || true
         fi
-        sleep 0.1
-    done
-
-    if [ "$READY" -eq 0 ]; then
-        echo "[amadeos-dm] Warning: Xorg socket wait timed out, proceeding..."
+        exit "$EXIT_NO_X"
     fi
 
     # Switch console to VT7 so user sees the graphical display
@@ -82,6 +148,8 @@ if command -v setxkbmap >/dev/null 2>&1 && [ -n "$XKBLAYOUT" ]; then
 fi
 
 echo "[amadeos-dm] Launching Java Display Manager daemon..."
+# Tells the Java display manager that this script owns the X server, so it never starts a second one.
+export AMADEOS_DM_XORG_MANAGED=1
 exec /usr/libexec/amadeos-dm :0
 
 
