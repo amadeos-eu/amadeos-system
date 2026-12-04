@@ -5,12 +5,18 @@ After=systemd-user-sessions.service plymouth-quit-wait.service
 After=getty.target systemd-logind.service
 Conflicts=getty@tty7.service
 Wants=systemd-logind.service
+# A greeter that keeps failing (no working X server) stops after five tries in a minute instead of
+# filling the console forever; the text consoles stay usable.
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 ExecStart=/usr/bin/amadeos-dm
 Restart=always
 RestartSec=2s
+# 78: /usr/bin/amadeos-dm found no Xorg configuration that works, a restart would only loop
+RestartPreventExitStatus=78
 StandardOutput=journal+console
 StandardError=journal+console
 EnvironmentFile=-/etc/default/locale
