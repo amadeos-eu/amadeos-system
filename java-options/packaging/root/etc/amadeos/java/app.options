@@ -20,6 +20,11 @@
 # Music Studio, Image Scan) add -XX:TieredStopAtLevel=4 in their launcher to get the optimising compiler back.
 -XX:TieredStopAtLevel=1
 
+# Smooth (antialiased) text in Swing. Swing takes the text hints from an XSETTINGS daemon (Xft/Antialias), and
+# amadeOS runs none: without this line every program draws its text with hard, pixelated edges. "on" is
+# greyscale smoothing, which suits every screen; "lcd" would give sub-pixel smoothing for RGB panels.
+-Dawt.useSystemAAFontSettings=on
+
 # Start child processes with fork/exec instead of the JDK's jspawnhelper. An upgrade of the Java package
 # replaces jspawnhelper under the running programs; they would then fail to start any process
 # ("Spawn helper ran into version mismatch") until the next login.
