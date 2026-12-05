@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Writes the classic X11 pointer as an Xcursor theme (settings/packaging/root/usr/share/icons/amadeos-classic).
 
-X's own cursors come from the cursor font and carry no name, so a pointer change in Settings > Accessibility
+X's own cursors come from the cursor font and carry no name, so a pointer change in Settings > Mouse
 could not reach the programs that are already open. As a theme every cursor is named (left_ptr, xterm, ...),
 and the window manager swaps all named cursors server-wide with XFixesChangeCursorByName.
 
 Run under an X server without a cursor theme, e.g.
     Xvfb :9 -noreset & DISPLAY=:9 XCURSOR_THEME=none python3 settings/art/classic-cursors.py
-Each shape is read back with XFixesGetCursorImage and written at three nominal sizes: 24 (as X draws it),
-32 (doubled) and 48 (tripled), pixel for pixel, so the classic pointer can be made larger too.
+Each shape is read back with XFixesGetCursorImage and written at four nominal sizes: 24 (as X draws it),
+32 (doubled), 48 (tripled) and 64 (four times), pixel for pixel, so the classic pointer can be made larger too.
 """
 import ctypes
 import os
@@ -39,7 +39,7 @@ ALIASES = {
     "vertical-text": "xterm", "zoom-in": "left_ptr", "zoom-out": "left_ptr",
 }
 
-SIZES = ((24, 1), (32, 2), (48, 3))
+SIZES = ((24, 1), (32, 2), (48, 3), (64, 4))
 
 
 class CursorImage(ctypes.Structure):

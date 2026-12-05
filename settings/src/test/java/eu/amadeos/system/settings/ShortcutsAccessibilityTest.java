@@ -77,25 +77,25 @@ class ShortcutsAccessibilityTest {
         AtomicReference<String> theme = new AtomicReference<>("cde-desert");
         AccessibilityPage.Themes themes = new AccessibilityPage.Themes(theme::get, theme::set);
 
-        AccessibilityPage page = new AccessibilityPage(s -> { }, store, controls, () -> { }, themes);
+        AccessibilityPage page = new AccessibilityPage(s -> { }, store, controls, () -> { }, () -> { }, themes);
         assertEquals(AccessibilitySettings.Contrast.OFF, page.settings().contrast());
         page.showContrast(AccessibilitySettings.Contrast.DARK);
         assertTrue(page.applyChanges());
         assertEquals("high-contrast-dark", theme.get());
         assertEquals("cde-desert", store.load().previousTheme());
 
-        page = new AccessibilityPage(s -> { }, store, controls, () -> { }, themes);
+        page = new AccessibilityPage(s -> { }, store, controls, () -> { }, () -> { }, themes);
         assertEquals(AccessibilitySettings.Contrast.DARK, page.settings().contrast());
         page.showContrast(AccessibilitySettings.Contrast.LIGHT);
         assertTrue(page.applyChanges());
         assertEquals("high-contrast-light", theme.get());
         assertEquals("cde-desert", store.load().previousTheme(), "not the other high contrast palette");
 
-        page = new AccessibilityPage(s -> { }, store, controls, () -> { }, themes);
+        page = new AccessibilityPage(s -> { }, store, controls, () -> { }, () -> { }, themes);
         page.showContrast(AccessibilitySettings.Contrast.OFF);
         assertTrue(page.applyChanges());
         assertEquals("cde-desert", theme.get());
-        assertEquals(List.of("xsetroot", "-cursor_name", "left_ptr"), run.getLast());
+        assertEquals("xkbset", run.getLast().getFirst(), "the pointer is no longer applied here");
     }
 
     @Test

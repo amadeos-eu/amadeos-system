@@ -3,6 +3,8 @@ package eu.amadeos.system.settings;
 import eu.amadeos.system.input.InputApplier;
 import eu.amadeos.system.input.InputSettings;
 import eu.amadeos.system.input.InputSettingsStore;
+import eu.amadeos.system.input.PointerSettings;
+import eu.amadeos.system.input.PointerStore;
 import eu.amadeos.system.input.XCommands;
 
 import javax.swing.JLabel;
@@ -41,6 +43,14 @@ final class InputControls {
     /** Applies commands that were saved elsewhere (Accessibility); returns a status message. */
     String apply(List<XCommands.Command> commands, String what) {
         List<XCommands.Command> failed = applier.apply(commands);
+        return failed.isEmpty() ? SettingsTexts.format("status.applied", what)
+                : SettingsTexts.format("status.not.run", what, failed.getFirst().args().getFirst());
+    }
+
+    /** Saves the pointer and hands it to the X server, GTK and the GNOME settings; returns a status message. */
+    String saveAndApplyPointer(PointerStore pointers, PointerSettings pointer, String what) {
+        pointers.save(pointer);
+        List<XCommands.Command> failed = applier.applyPointer(pointer);
         return failed.isEmpty() ? SettingsTexts.format("status.applied", what)
                 : SettingsTexts.format("status.not.run", what, failed.getFirst().args().getFirst());
     }

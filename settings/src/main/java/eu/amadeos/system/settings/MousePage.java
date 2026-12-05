@@ -2,7 +2,10 @@ package eu.amadeos.system.settings;
 
 import eu.amadeos.commons.swing.AmadeUI;
 import eu.amadeos.commons.theme.DesktopTheme;
+import eu.amadeos.system.input.CursorThemes;
 import eu.amadeos.system.input.InputSettings;
+import eu.amadeos.system.input.PointerSettings;
+import eu.amadeos.system.input.PointerStore;
 import eu.amadeos.system.input.XCommands;
 import eu.amadeos.system.settings.InputControls.LabeledSlider;
 
@@ -26,19 +29,24 @@ import java.util.function.Consumer;
 
 /**
  * Mouse: handedness, double-click time (with a target that reacts to double clicks at the chosen speed),
- * acceleration and threshold.
+ * acceleration and threshold; and the pointer: one of the installed cursor themes, with a preview of its cursors,
+ * in four sizes.
  */
 final class MousePage extends SettingsPage {
     private final InputControls controls;
+    private final PointerStore pointers;
+    private final PointerPicker pointer;
     private final JRadioButton right = new JRadioButton(SettingsTexts.get("mouse.right"));
     private final JRadioButton left = new JRadioButton(SettingsTexts.get("mouse.left"));
     private final LabeledSlider doubleClick;
     private final LabeledSlider acceleration;
     private final LabeledSlider threshold;
 
-    MousePage(Consumer<String> status, InputControls controls) {
+    MousePage(Consumer<String> status, InputControls controls, PointerStore pointers, CursorThemes themes) {
         super(SettingsCategory.MOUSE, status);
         this.controls = controls;
+        this.pointers = pointers;
+        this.pointer = new PointerPicker(themes, pointers.load());
         InputSettings.Mouse m = controls.load().mouse();
         ButtonGroup hands = new ButtonGroup();
         hands.add(right);
@@ -54,6 +62,8 @@ final class MousePage extends SettingsPage {
         DoubleClickTarget target = new DoubleClickTarget(doubleClick);
         JButton defaults = new JButton(SettingsTexts.get("button.defaults"));
         defaults.addActionListener(e -> show(InputSettings.Mouse.DEFAULTS));
+        JButton pointerDefaults = new JButton(SettingsTexts.get("button.defaults"));
+        pointerDefaults.addActionListener(e -> pointer.show(PointerSettings.DEFAULTS));
 
         JPanel form = InputControls.form(
                 SettingsTexts.get("mouse.handedness"), handRow,
@@ -69,7 +79,19 @@ final class MousePage extends SettingsPage {
         JPanel content = new JPanel(new BorderLayout());
         content.add(form, BorderLayout.CENTER);
         content.add(bottom, BorderLayout.SOUTH);
-        layoutPage(content);
+        layoutSections(section(SettingsTexts.get("mouse.section"), content),
+                section(SettingsTexts.get("mouse.pointer.section"), pointer, line(pointerDefaults),
+                        note(SettingsTexts.get("mouse.pointer.note"))));
+    }
+
+    /** The pointer as chosen on the page. */
+    PointerSettings pointer() {
+        return pointer.settings();
+    }
+
+    /** Chooses a pointer as if picked on the page, for tests. */
+    void showPointer(PointerSettings p) {
+        pointer.show(p);
     }
 
     private void show(InputSettings.Mouse m) {
@@ -88,6 +110,9 @@ final class MousePage extends SettingsPage {
         InputSettings.Mouse m = settings();
         String message = controls.saveAndApply(controls.load().withMouse(m),
                 XCommands.mouse(m, controls.pointerButtons()), SettingsCategory.MOUSE.label());
+        PointerSettings p = pointer.settings();
+        String pointerMessage = controls.saveAndApplyPointer(pointers, p, SettingsCategory.MOUSE.label());
+        if (!pointerMessage.equals(message)) message = pointerMessage;
         return SettingsTexts.format("mouse.applied", message);
     }
 

@@ -75,12 +75,7 @@ public final class XCommands {
 
     // --8<-- [start:accessibility]
     /**
-     * The keyboard aids through {@code xkbset} (XKB's AccessX controls), kept from expiring after two idle minutes,
-     * and the mouse pointer through the Xcursor resources, which every program reads when it connects to the X
-     * server. The window manager sees {@code xrdb} rewrite the resources and swaps every named cursor on the
-     * display, so the programs that are already open take the new pointer too; {@code xsetroot} sets the
-     * desktop's pointer when no amadeOS window manager runs. The classic pointer is the theme amadeos-classic,
-     * X's own cursors written as a cursor theme, so that its cursors have names as well.
+     * The keyboard aids through {@code xkbset} (XKB's AccessX controls), kept from expiring after two idle minutes.
      */
     public static List<Command> accessibility(AccessibilitySettings a) {
         List<String> keys = new ArrayList<>(List.of("xkbset"));
@@ -94,15 +89,34 @@ public final class XCommands {
         keys.add(a.mouseKeys() ? "mousekeys" : "-mousekeys");
         keys.add(a.gestures() ? "accessx" : "-accessx");
         keys.add(a.feedback() ? "feedback" : "-feedback");
-        String theme = a.pointer() == AccessibilitySettings.Pointer.CLASSIC ? "amadeos-classic" : a.pointer().theme();
         return List.of(
                 new Command(keys, null),
-                Command.of("xkbset", "exp", "=sticky", "=slowkeys", "=bouncekeys", "=mousekeys", "=accessx"),
-                new Command(List.of("xrdb", "-nocpp", "-merge"),
-                        "Xcursor.theme: " + theme + "\nXcursor.size: " + a.pointerSize() + "\n"),
-                Command.of("xsetroot", "-cursor_name", "left_ptr"));
+                Command.of("xkbset", "exp", "=sticky", "=slowkeys", "=bouncekeys", "=mousekeys", "=accessx"));
     }
     // --8<-- [end:accessibility]
+
+    // --8<-- [start:pointer]
+    /**
+     * The mouse pointer through the Xcursor resources, which every program reads when it connects to the X server.
+     * The window manager sees {@code xrdb} rewrite the resources and swaps every named cursor on the display, so
+     * the programs that are already open take the new pointer too; {@code xsetroot} sets the desktop's pointer when
+     * no amadeOS window manager runs. The classic pointer is the theme amadeos-classic, X's own cursors written as
+     * a cursor theme, so that its cursors have names as well.
+     */
+    public static List<Command> pointer(PointerSettings p) {
+        return List.of(
+                new Command(List.of("xrdb", "-nocpp", "-merge"),
+                        "Xcursor.theme: " + p.theme() + "\nXcursor.size: " + p.size() + "\n"),
+                Command.of("xsetroot", "-cursor_name", "left_ptr"));
+    }
+
+    /** The same for programs that follow the GNOME settings (Flatpak programs through the settings portal). */
+    public static List<Command> pointerGnome(PointerSettings p) {
+        return List.of(
+                Command.of("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", p.theme()),
+                Command.of("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", Integer.toString(p.size())));
+    }
+    // --8<-- [end:pointer]
 
     public static List<Command> all(InputSettings s, int pointerButtons) {
         List<Command> commands = new ArrayList<>(keyboard(s.keyboard()));

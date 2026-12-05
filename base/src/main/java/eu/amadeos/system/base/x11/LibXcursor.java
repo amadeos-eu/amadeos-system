@@ -8,7 +8,7 @@ import com.sun.jna.Pointer;
  * JNA binding to libXcursor (Debian package {@code libxcursor1}), which libX11 loads behind
  * {@code XCreateFontCursor} to draw themed pointers. libXcursor reads the theme and size once per display
  * connection, from the resources the connection saw when it opened; a program that should follow a changed
- * pointer (Settings &gt; Accessibility) sets them anew here before it creates its cursors again.
+ * pointer (Settings &gt; Mouse) sets them anew here before it creates its cursors again.
  */
 public interface LibXcursor extends Library {
 

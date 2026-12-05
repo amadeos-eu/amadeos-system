@@ -4,6 +4,7 @@ import eu.amadeos.commons.i18n.Mnemonics;
 import eu.amadeos.commons.swing.AmadeUI;
 import eu.amadeos.commons.theme.DesktopTheme;
 import eu.amadeos.system.base.theme.ThemeManager;
+import eu.amadeos.system.input.CursorThemes;
 import eu.amadeos.system.input.InputApplier;
 import eu.amadeos.system.settings.SettingsStores.View;
 
@@ -243,11 +244,11 @@ public final class SettingsWindow extends JFrame {
             case PANEL -> new PanelPage(this::setStatus, stores.panel());
             case KEYBOARD -> new KeyboardPage(this::setStatus, input);
             case SHORTCUTS -> new ShortcutsPage(this::setStatus, stores.shortcuts());
-            case MOUSE -> new MousePage(this::setStatus, input);
+            case MOUSE -> new MousePage(this::setStatus, input, stores.pointer(), CursorThemes.system());
             case SOUND -> new SoundPage(this::setStatus, system.sound(), system.soundTest());
             case BEEP -> new BeepPage(this::setStatus, input);
             case ACCESSIBILITY -> new AccessibilityPage(this::setStatus, stores.accessibility(), input,
-                    () -> openControl(SettingsCategory.FONT));
+                    () -> openControl(SettingsCategory.FONT), () -> openControl(SettingsCategory.MOUSE));
             case DISPLAY -> new DisplayPage(this::setStatus, system.displays(), stores.display());
             case SCREEN -> new ScreenPage(this::setStatus, stores.screen());
             case POWER -> new PowerPage(this::setStatus, stores.power(), system.power(), system.battery());

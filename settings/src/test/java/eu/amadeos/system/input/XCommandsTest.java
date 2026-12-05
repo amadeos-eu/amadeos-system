@@ -37,25 +37,31 @@ class XCommandsTest {
     void accessibilityCommands() {
         assertEquals(List.of(
                         "xkbset -sticky -slowkeys -bouncekeys -mousekeys -accessx feedback",
-                        "xkbset exp =sticky =slowkeys =bouncekeys =mousekeys =accessx",
-                        "xrdb -nocpp -merge",
-                        "xsetroot -cursor_name left_ptr"),
+                        "xkbset exp =sticky =slowkeys =bouncekeys =mousekeys =accessx"),
                 lines(XCommands.accessibility(AccessibilitySettings.DEFAULTS)));
-        AccessibilitySettings a = AccessibilitySettings.DEFAULTS.withPointer(AccessibilitySettings.Pointer.BLACK, 44)
+        AccessibilitySettings a = AccessibilitySettings.DEFAULTS
                 .withKeys(true, true, false, true, 500, true, 200, true, false, false);
-        List<XCommands.Command> commands = XCommands.accessibility(a);
         assertEquals("xkbset sticky -twokey latchlock slowkeys 500 bouncekeys 200 mousekeys -accessx -feedback",
-                lines(commands).getFirst());
-        assertEquals("Xcursor.theme: DMZ-Black\nXcursor.size: 48\n", commands.get(2).stdin());
+                lines(XCommands.accessibility(a)).getFirst());
+    }
+
+    @Test
+    void pointerCommands() {
+        List<XCommands.Command> commands = XCommands.pointer(new PointerSettings("DMZ-Black", 44));
+        assertEquals(List.of("xrdb -nocpp -merge", "xsetroot -cursor_name left_ptr"), lines(commands));
+        assertEquals("Xcursor.theme: DMZ-Black\nXcursor.size: 48\n", commands.getFirst().stdin());
         assertEquals("Xcursor.theme: amadeos-classic\nXcursor.size: 24\n",
-                XCommands.accessibility(AccessibilitySettings.DEFAULTS).get(2).stdin());
+                XCommands.pointer(PointerSettings.DEFAULTS).getFirst().stdin());
+        assertEquals(List.of("gsettings set org.gnome.desktop.interface cursor-theme Adwaita",
+                        "gsettings set org.gnome.desktop.interface cursor-size 64"),
+                lines(XCommands.pointerGnome(new PointerSettings("Adwaita", 90))));
     }
 
     @Test
     void accessibilityStoreRoundTrip() {
         AccessibilityStore store = new AccessibilityStore(dir.resolve(AccessibilityStore.FILE_NAME));
         assertEquals(AccessibilitySettings.DEFAULTS, store.load());
-        AccessibilitySettings a = AccessibilitySettings.DEFAULTS.withPointer(AccessibilitySettings.Pointer.WHITE, 32)
+        AccessibilitySettings a = AccessibilitySettings.DEFAULTS
                 .withKeys(true, false, true, false, 300, true, 150, false, true, true)
                 .withContrast(AccessibilitySettings.Contrast.DARK, "cde-desert");
         store.save(a);
