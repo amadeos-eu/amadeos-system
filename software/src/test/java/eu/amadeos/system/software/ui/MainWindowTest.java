@@ -62,6 +62,7 @@ class MainWindowTest {
         SwingUtilities.invokeAndWait(() -> {
             window = new MainWindow(service, EN, executor, new EdtExecutor(), new DesktopLauncher(), () -> apps,
                     new ScreenshotCache(cache));
+            window.settings(new SoftwareSettings(cache.resolve(SoftwareSettings.FILE_NAME)));
             window.start(updates, false);
         });
     }
@@ -254,8 +255,8 @@ class MainWindowTest {
             assertFalse(tab.details().removeButton().isEnabled());
             tab.details().installButton().doClick();
         });
-        // gimp needs nothing else, so no question.
-        await(() -> service.calls.contains("install [gimp]"));
+        // gimp needs nothing else, so no question; what it recommends comes along.
+        await(() -> service.calls.contains("apply [apply, --recommends, --install, gimp]"));
         await(() -> onEdt(() -> window.operation().statusText()).equals("gimp is installed."));
 
         SwingUtilities.invokeAndWait(() -> {
@@ -305,7 +306,7 @@ class MainWindowTest {
                 .getValueAt(1, CatalogTableModel.STATUS)));
 
         SwingUtilities.invokeAndWait(() -> window.marksBar().applyButton().doClick());
-        await(() -> service.calls.contains("apply [apply, --install, gimp, --upgrade, bash, --remove, nano]"));
+        await(() -> service.calls.contains("apply [apply, --recommends, --install, gimp, --upgrade, bash, --remove, nano]"));
         assertTrue(service.calls.contains("simulate [gimp, bash, nano-]"));
         assertEquals("Install: gimp\nUpdate: bash\nRemove: nano\n\nThis also installs one more package: "
                 + "libgimp2.0\n\nApply these changes?", questions.getFirst());
@@ -313,6 +314,37 @@ class MainWindowTest {
         // The applied marks are gone; vim, unmarked, stays unmarked.
         assertTrue(onEdt(() -> window.marks().isEmpty()));
         assertFalse(onEdt(() -> window.marksBar().isVisible()));
+    }
+
+    @Test
+    void recommendedPackagesCanBeSwitchedOffInTheSettings() throws Exception {
+        service.catalog = List.of(entry("amadeos-games", Category.OTHER, "", "1.4.4", false));
+        service.simulated = List.of(new Change(Change.Kind.INSTALL, "amade-blast-game", "", "1.0", List.of(STABLE),
+                "all"));
+        List<String> questions = new CopyOnWriteArrayList<>();
+        open();
+        SwingUtilities.invokeAndWait(() -> window.setAsker((question, type) -> {
+            questions.add(question);
+            return true;
+        }));
+        SwingUtilities.invokeAndWait(() -> {
+            SettingsDialog dialog = window.settingsDialog(false);
+            assertTrue(dialog.recommendsBox().isSelected(), "on unless switched off");
+            dialog.recommendsBox().setSelected(false);
+            dialog.okButton().doClick();
+        });
+        assertEquals("install.recommends=false", java.nio.file.Files.readAllLines(
+                cache.resolve(SoftwareSettings.FILE_NAME)).getLast());
+        assertFalse(service.calls.stream().anyMatch(c -> c.startsWith("automatic")), "nothing else changed");
+
+        await(() -> onEdt(() -> window.catalogTab(Category.OTHER).shown()) == 1);
+        SwingUtilities.invokeAndWait(() -> {
+            window.catalogTab(Category.OTHER).select("amadeos-games");
+            window.catalogTab(Category.OTHER).toggleMark();
+            window.marksBar().applyButton().doClick();
+        });
+        await(() -> service.calls.contains("apply [apply, --no-recommends, --install, amadeos-games]"));
+        assertFalse(new SoftwareSettings(cache.resolve(SoftwareSettings.FILE_NAME)).installRecommends());
     }
 
     @Test
@@ -350,7 +382,7 @@ class MainWindowTest {
         Change dependency = new Change(Change.Kind.INSTALL, "libgimp2.0", "", "2.10", List.of(STABLE), "amd64");
         Change itself = new Change(Change.Kind.INSTALL, "gimp", "", "2.10", List.of(STABLE), "amd64");
         assertEquals("", onEdt(() -> window.confirmation("gimp", List.of(itself), false)));
-        assertEquals("gimp needs one more package: libgimp2.0",
+        assertEquals("Installing gimp also installs one more package: libgimp2.0",
                 onEdt(() -> window.confirmation("gimp", List.of(dependency, itself), false)));
         List<Change> removals = new java.util.ArrayList<>();
         for (int i = 0; i < 14; i++) {

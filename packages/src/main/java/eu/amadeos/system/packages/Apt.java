@@ -43,7 +43,9 @@ public final class Apt {
     /** One install run for the whole change set: names to install or upgrade, removals as "name-". */
     public static List<String> simulateApply(ChangeSet changes) {
         withNames(List.of(), changes.names());
-        List<String> command = new ArrayList<>(List.of("apt-get", "-s", "-o", "Debug::NoLocking=1", "install"));
+        List<String> command = new ArrayList<>(List.of("apt-get", "-s", "-o", "Debug::NoLocking=1"));
+        command.addAll(changes.aptOptions());
+        command.add("install");
         command.addAll(changes.aptArguments());
         return List.copyOf(command);
     }

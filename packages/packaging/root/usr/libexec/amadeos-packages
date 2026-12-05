@@ -5,9 +5,11 @@
 # --8<-- [start:commands]
 #   refresh                          apt-get update (polkit: no password for the active local user)
 #   upgrade [--security-only] [PKG…] all upgrades, only those from a security archive, or the given packages
-#   install PKG…                     install packages (marked as installed by the user)
+#   install [--recommends|--no-recommends] PKG…
+#                                    install packages (marked as installed by the user); with or without
+#                                    the packages they recommend (default: apt's APT::Install-Recommends)
 #   remove PKG…                      remove packages (configuration files stay, nothing is autoremoved)
-#   apply [--install PKG…] [--upgrade PKG…] [--remove PKG…]
+#   apply [--recommends|--no-recommends] [--install PKG…] [--upgrade PKG…] [--remove PKG…]
 #                                    all marked changes in one apt run (one password); upgraded packages
 #                                    keep their automatic mark
 #   check                            list the pending upgrades; read-only, needs no root
@@ -48,9 +50,10 @@ usage() {
     cat <<EOF
 Usage: amadeos-packages refresh
        amadeos-packages upgrade [--security-only] [PACKAGE…]
-       amadeos-packages install PACKAGE…
+       amadeos-packages install [--recommends|--no-recommends] PACKAGE…
        amadeos-packages remove PACKAGE…
-       amadeos-packages apply [--install PACKAGE…] [--upgrade PACKAGE…] [--remove PACKAGE…]
+       amadeos-packages apply [--recommends|--no-recommends] [--install PACKAGE…] [--upgrade PACKAGE…]
+                              [--remove PACKAGE…]
        amadeos-packages check
        amadeos-packages automatic-security on|off
        amadeos-packages proxy < "http URL" and "https URL" lines
@@ -121,6 +124,16 @@ security_upgrades() {
         | awk '$1 == "Inst" && $3 ~ /^\[/ && match($0, /\(.*\)/) && substr($0, RSTART, RLENGTH) ~ /-security[ ,]/ { print $2 }'
 }
 
+# --recommends or --no-recommends as apt's option; nothing for anything else (apt's own setting decides).
+RECOMMENDS=()
+recommends_option() {
+    case "${1:-}" in
+        --recommends) RECOMMENDS=(-o APT::Install-Recommends=true) ;;
+        --no-recommends) RECOMMENDS=(-o APT::Install-Recommends=false) ;;
+        *) return 1 ;;
+    esac
+}
+
 finish() {
     if [ -e "$REBOOT_REQUIRED" ]; then echo "@@reboot-required"; fi
     echo "@@done"
@@ -166,10 +179,11 @@ case "$COMMAND" in
         finish
         ;;
     install)
+        if recommends_option "${1:-}"; then shift; fi
         check_names "$@"
         require_root
-        log install "$@"
-        run_apt -y install "$@"
+        log install "${RECOMMENDS[@]}" "$@"
+        run_apt -y "${RECOMMENDS[@]}" install "$@"
         finish
         ;;
     remove)
@@ -187,6 +201,7 @@ case "$COMMAND" in
         UPGRADE=()
         REMOVE=()
         GROUP=""
+        if recommends_option "${1:-}"; then shift; fi
         for ARG in "$@"; do
             case "$ARG" in
                 --install) GROUP=install ;;
@@ -210,7 +225,7 @@ case "$COMMAND" in
             mapfile -t AUTOMATIC < <("$APT_MARK" showauto "${UPGRADE[@]}" 2>/dev/null || true)
         fi
         log apply "$@"
-        run_apt -y install "${INSTALL[@]}" "${UPGRADE[@]}" "${REMOVE[@]}"
+        run_apt -y "${RECOMMENDS[@]}" install "${INSTALL[@]}" "${UPGRADE[@]}" "${REMOVE[@]}"
         if [ "${#AUTOMATIC[@]}" -gt 0 ]; then
             "$APT_MARK" auto "${AUTOMATIC[@]}" >>"$LOG_FILE" 2>&1 || true
         fi
