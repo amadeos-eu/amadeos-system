@@ -1,5 +1,7 @@
 package eu.amadeos.system.settings;
 
+import eu.amadeos.commons.app.AppInfo;
+import eu.amadeos.commons.app.SingleInstance;
 import eu.amadeos.commons.i18n.Mnemonics;
 import eu.amadeos.commons.swing.AmadeUI;
 import eu.amadeos.commons.theme.DesktopTheme;
@@ -60,6 +62,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
@@ -98,8 +101,25 @@ public final class SettingsWindow extends JFrame {
     private View view;
     private SettingsCategory selected = SettingsCategory.COLOR;
 
+    /** The Settings as a program: one window per user and display. */
+    static final AppInfo APP = new AppInfo("amadeos-settings", "Settings", "settings");
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> open(args.length > 0 ? args[0] : null));
+        String control = args.length > 0 ? args[0] : null;
+        // A second start brings the open window to the front, at the control it names.
+        Optional<SingleInstance> instance = SingleInstance.claim(APP, List.of(args));
+        if (instance.isEmpty()) return;
+        SwingUtilities.invokeLater(() -> {
+            SettingsWindow window = open(control);
+            instance.get().listen(request -> window.startedAgain(
+                    request.arguments().isEmpty() ? null : request.arguments().getFirst()), window::isDisplayable);
+            window.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    instance.get().close();
+                }
+            });
+        });
     }
 
     /**
@@ -109,15 +129,24 @@ public final class SettingsWindow extends JFrame {
      */
     public static SettingsWindow open(String control) {
         SettingsWindow window = new SettingsWindow(SettingsStores.user(), new InputApplier(), SystemAccess.system());
-        if (control != null) {
-            for (SettingsCategory category : SettingsCategory.values()) {
-                if (category.name().equalsIgnoreCase(control) && category.available()) window.openControl(category);
-            }
-            // The proxy has its own tab on the Network page; programs that send the user there name it.
-            if (control.equalsIgnoreCase("proxy")) window.openProxy();
-        }
+        window.showControl(control);
         window.setVisible(true);
         return window;
+    }
+
+    /** Another start of the Settings: show this window on top, at the control it names, if any. */
+    void startedAgain(String control) {
+        SingleInstance.toFront(this);
+        showControl(control);
+    }
+
+    private void showControl(String control) {
+        if (control == null) return;
+        for (SettingsCategory category : SettingsCategory.values()) {
+            if (category.name().equalsIgnoreCase(control) && category.available()) openControl(category);
+        }
+        // The proxy has its own tab on the Network page; programs that send the user there name it.
+        if (control.equalsIgnoreCase("proxy")) openProxy();
     }
 
     SettingsWindow(SettingsStores stores, InputApplier applier, SystemAccess system) {

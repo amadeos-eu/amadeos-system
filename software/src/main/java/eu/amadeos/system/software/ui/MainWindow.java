@@ -249,6 +249,18 @@ public final class MainWindow extends JFrame {
     }
 
     /**
+     * Another start while this window is open: {@code updates} shows the Updates tab, {@code openSettings} the
+     * settings dialog. The lists are not read again.
+     */
+    public void startedAgain(boolean updates, boolean openSettings) {
+        if (updates) {
+            showUpdatesTab(true);
+            tabs.setSelectedComponent(updatesTab);
+        }
+        if (openSettings) openSettings();
+    }
+
+    /**
      * Fills the search, as {@code --search=TEXT} does when another program sends the user here (the Font
      * Viewer's Get More Fonts with {@code fonts-}).
      */
