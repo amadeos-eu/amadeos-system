@@ -148,6 +148,32 @@ class AptPackageServiceTest {
     }
 
     @Test
+    void recommendedPackagesAreSwitchedOnOrOffForApt() throws IOException {
+        ChangeSet games = new ChangeSet(List.of("amadeos-games"), List.of(), List.of());
+        assertEquals(List.of("apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "APT::Install-Recommends=true",
+                "install", "amadeos-games"), Apt.simulateApply(games.withRecommends(true)));
+        assertEquals(List.of("apply", "--no-recommends", "--install", "amadeos-games"),
+                games.withRecommends(false).helperArguments());
+
+        assertTrue(service(null).apply(games.withRecommends(true), ProgressListener.NONE).success());
+        assertTrue(service(null).apply(games.withRecommends(false), ProgressListener.NONE).success());
+        List<String> calls = aptCalls();
+        assertTrue(calls.get(0).endsWith("-y -o APT::Install-Recommends=true install amadeos-games"), calls.get(0));
+        assertTrue(calls.get(1).endsWith("-y -o APT::Install-Recommends=false install amadeos-games"), calls.get(1));
+    }
+
+    @Test
+    void theHelperTakesTheRecommendsOptionForInstallToo() throws Exception {
+        ProcessBuilder builder = new ProcessBuilder("bash", HELPER.toString(), "install", "--recommends",
+                "amadeos-games").redirectErrorStream(true).redirectOutput(dir.resolve("out").toFile());
+        builder.environment().put("AMADEOS_PACKAGES_APT_GET", dir.resolve("apt-get").toString());
+        builder.environment().put("AMADEOS_PACKAGES_LOG", log.toString());
+        assertEquals(0, builder.start().waitFor());
+        assertTrue(aptCalls().getFirst().endsWith("-y -o APT::Install-Recommends=true install amadeos-games"),
+                aptCalls().getFirst());
+    }
+
+    @Test
     void upgradeAllAndRebootRequired() throws IOException {
         Files.writeString(rebootFile, "*** System restart required ***\n");
         Result result = service(null).upgrade(List.of(), false, ProgressListener.NONE);

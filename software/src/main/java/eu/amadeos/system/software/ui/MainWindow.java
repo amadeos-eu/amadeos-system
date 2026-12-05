@@ -108,6 +108,9 @@ public final class MainWindow extends JFrame {
     private Asker asker = (question, type) -> JOptionPane.showConfirmDialog(this, question, getTitle(),
             JOptionPane.OK_CANCEL_OPTION, type) == JOptionPane.OK_OPTION;
 
+    /** The user's own settings; tests use a file of their own. */
+    private SoftwareSettings userSettings = SoftwareSettings.user();
+
     interface Asker {
         boolean ok(String question, int messageType);
     }
@@ -419,9 +422,14 @@ public final class MainWindow extends JFrame {
     }
 
     // --8<-- [start:install]
-    /** Installs a package once the user has agreed to what else it brings (or removes). */
+    /**
+     * Installs a package once the user has agreed to what else it brings (or removes): its dependencies and,
+     * unless switched off in the settings, the packages it recommends.
+     */
     void install(CatalogEntry entry) {
-        background(() -> packages.simulateInstall(List.of(entry.name())), changes -> {
+        ChangeSet install = new ChangeSet(List.of(entry.name()), List.of(), List.of())
+                .withRecommends(userSettings.installRecommends());
+        background(() -> packages.simulate(install), changes -> {
             String others = confirmation(entry.name(), changes, false);
             if (!others.isEmpty() && JOptionPane.showConfirmDialog(this,
                     others + "\n\n" + msg.format("confirm.install", entry.name()), getTitle(),
@@ -429,7 +437,7 @@ public final class MainWindow extends JFrame {
                 return;
             }
             perform(msg.format("progress.installing-package", entry.name()),
-                    listener -> packages.install(List.of(entry.name()), listener),
+                    listener -> packages.apply(install, listener),
                     msg.format("outcome.package-installed", entry.name()));
         }, error -> operation.end(msg.format("error.simulate", message(error))));
     }
@@ -465,7 +473,7 @@ public final class MainWindow extends JFrame {
      */
     void applyMarks() {
         if (busy || marks.isEmpty()) return;
-        ChangeSet changes = marks.changeSet();
+        ChangeSet changes = marks.changeSet().withRecommends(userSettings.installRecommends());
         List<String> waiting = updatesTab.model().updates().stream().map(Change::name).sorted().toList();
         if (changes.install().isEmpty() && changes.remove().isEmpty() && changes.upgrade().equals(waiting)) {
             perform(msg.get("progress.installing"), listener -> packages.upgrade(List.of(), false, listener),
@@ -556,11 +564,19 @@ public final class MainWindow extends JFrame {
     }
 
     private void openSettings() {
-        background(packages::automaticSecurityUpdates, automatic -> new SettingsDialog(this, msg, automatic,
-                on -> perform(msg.get("progress.settings"),
-                        listener -> packages.setAutomaticSecurityUpdates(on, listener), msg.get("outcome.done")))
-                .setVisible(true),
+        background(packages::automaticSecurityUpdates, automatic -> settingsDialog(automatic).setVisible(true),
                 error -> operation.end(msg.format("error.read", message(error))));
+    }
+
+    SettingsDialog settingsDialog(boolean automatic) {
+        return new SettingsDialog(this, msg, automatic,
+                on -> perform(msg.get("progress.settings"),
+                        listener -> packages.setAutomaticSecurityUpdates(on, listener), msg.get("outcome.done")),
+                userSettings.installRecommends(), userSettings::setInstallRecommends);
+    }
+
+    void settings(SoftwareSettings settings) {
+        this.userSettings = settings;
     }
 
     // --8<-- [start:perform]
