@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 import eu.amadeos.system.display.DisplayApplier;
+import eu.amadeos.system.display.DisplayScale;
 import eu.amadeos.system.display.Xrandr;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -113,5 +114,40 @@ class LoginMonitorsTest {
         assertEquals(Optional.of(new Rectangle(1080, 0, 1920, 1080)),
                 LoginMonitors.loginArea(Xrandr.parse(twoOn.replace("eDP-1 connected", "eDP-1 connected primary"))));
         assertEquals(Optional.empty(), LoginMonitors.loginArea(List.of()));
+    }
+
+    @Test
+    void takesTheScaleTheUserChoseElseTheAutomaticOne() throws Exception {
+        FakeXrandr xrandr = new FakeXrandr();
+        xrandr.screen = """
+                Screen 0: minimum 320 x 200, current 2560 x 1600, maximum 16384 x 16384
+                eDP-1 connected primary 2560x1600+0+0 (normal left inverted right x axis y axis) 344mm x 215mm
+                   2560x1600     60.00*+
+                """;
+        LoginMonitors monitors = new LoginMonitors(xrandr);
+        assertEquals(DisplayScale.automatic(Xrandr.parse(xrandr.screen)), monitors.scaleIn(home), "no scale.conf");
+        assertEquals(DisplayScale.automatic(Xrandr.parse(xrandr.screen)), monitors.scaleIn(null), "unknown user");
+
+        Path file = LoginMonitors.scaleFile(home);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "scale=150\n");
+        assertEquals(new DisplayScale(150), monitors.scaleIn(home));
+
+        Files.writeString(file, "scale=auto\n");
+        assertEquals(DisplayScale.automatic(Xrandr.parse(xrandr.screen)), monitors.scaleIn(home));
+
+        Path other = home.resolve("other.conf");
+        Files.writeString(other, "scale=100\n");
+        Files.delete(file);
+        Files.createSymbolicLink(file, other);
+        assertEquals(DisplayScale.automatic(Xrandr.parse(xrandr.screen)), monitors.scaleIn(home),
+                "a link is not followed as root");
+    }
+
+    @Test
+    void placesTheLoginCardInJavaUnits() {
+        assertEquals(new Rectangle(1280, 0, 1280, 800), LoginMonitors.scaled(new Rectangle(2560, 0, 2560, 1600), 2));
+        Rectangle same = new Rectangle(0, 0, 1920, 1080);
+        assertEquals(same, LoginMonitors.scaled(same, 1));
     }
 }

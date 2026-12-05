@@ -16,6 +16,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
 import eu.amadeos.commons.i18n.Language;
+import eu.amadeos.system.display.DisplayScale;
 import eu.amadeos.system.dm.session.SessionType;
 import eu.amadeos.system.dm.session.SessionWorkerClient;
 import eu.amadeos.system.dm.session.LastUser;
@@ -32,6 +33,8 @@ public final class AmadeDisplayManager {
     private final LoginMonitors monitors = new LoginMonitors();
     private AmadeLoginGreeter greeter;
     private Process xorgProcess;
+    /** The factor Java draws the greeter with; fixed for the life of the process (AWT reads it once). */
+    private int scaleFactor = 1;
 
     public static void main(String[] args) {
         String display = args.length > 0 ? args[0] : System.getenv().getOrDefault("DISPLAY", ":0");
@@ -58,9 +61,14 @@ public final class AmadeDisplayManager {
             System.exit(1);
         }
 
-        // The monitors as the proposed user arranged them in Settings > Display, before AWT reads the screen
-        monitors.applyLayoutOf(LastUser.SYSTEM.propose());
-        Rectangle loginArea = monitors.loginArea().orElse(null);
+        // The monitors as the proposed user arranged them in Settings > Display, before AWT reads the screen,
+        // and that user's scale (or the automatic one), before AWT starts and reads sun.java2d.uiScale
+        String proposed = LastUser.SYSTEM.propose();
+        monitors.applyLayoutOf(proposed);
+        DisplayScale scale = monitors.scaleOf(proposed);
+        scaleFactor = LoginMonitors.useScale(scale);
+        LOGGER.info("Login screen scale " + scale + ", Java draws at factor " + scaleFactor);
+        Rectangle loginArea = monitors.loginArea(scaleFactor).orElse(null);
 
         try {
             SwingUtilities.invokeLater(() -> {
@@ -193,7 +201,7 @@ public final class AmadeDisplayManager {
             }
 
             // Re-arm the login greeter, on the primary monitor of the layout the session left behind
-            Rectangle loginArea = monitors.loginArea().orElse(null);
+            Rectangle loginArea = monitors.loginArea(scaleFactor).orElse(null);
             SwingUtilities.invokeLater(() -> {
                 greeter.showOn(loginArea);
                 greeter.resetFields();
