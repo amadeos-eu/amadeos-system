@@ -1,5 +1,7 @@
 package eu.amadeos.system.input;
 
+import eu.amadeos.system.xsettings.XSettingsSync;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -49,6 +51,15 @@ public class InputApplier {
 
     protected void writeToolkitFiles(PointerSettings pointer) {
         ToolkitPointerFiles.user().write(pointer);
+        syncToolkits();
+    }
+
+    /**
+     * Hands the settings to the running GTK and Java programs through the XSETTINGS daemon (theme, pointer, font
+     * size, double-click time); called after every change in the Settings that one of them follows.
+     */
+    public void syncToolkits() {
+        XSettingsSync.user().update();
     }
 
     public int pointerButtons() {

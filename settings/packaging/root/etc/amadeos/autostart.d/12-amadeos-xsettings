@@ -1,0 +1,32 @@
+#!/bin/sh
+# The XSETTINGS daemon xsettingsd: hands the desktop's settings to GTK and Java programs (GTK theme light or dark
+# like the desktop, mouse pointer, font size, smooth text, double-click time). amadeos-settings writes
+# ~/.config/amadeos/xsettingsd.conf from the Settings' files first; afterwards every change in the Settings writes
+# it again and tells the daemon with SIGHUP, so running programs change at once. Restarted if it crashes; stops
+# when another XSETTINGS manager already runs on the display (exit 1 after "Selection ... is owned").
+set -u
+
+LOG_DIR="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/amadeos/logs"
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR=/tmp
+LOG_FILE="$LOG_DIR/xsettings.log"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/amadeos/xsettingsd.conf"
+
+command -v xsettingsd >/dev/null 2>&1 || { echo "[amadeos-xsettings] xsettingsd missing" >> "$LOG_FILE"; exit 0; }
+/usr/bin/amadeos-settings xsettings >> "$LOG_FILE" 2>&1
+[ -f "$CONF" ] || : > "$CONF"
+
+tries=0
+while :; do
+    started=$(date +%s)
+    xsettingsd -c "$CONF" >> "$LOG_FILE" 2>&1
+    code=$?
+    # Ended at once: another XSETTINGS manager owns the display, or the display is gone. Give up after three.
+    if [ $(( $(date +%s) - started )) -lt 5 ]; then
+        tries=$((tries + 1))
+        [ "$tries" -ge 3 ] && { echo "[amadeos-xsettings] xsettingsd ended ($code) three times, giving up" >> "$LOG_FILE"; exit 0; }
+    else
+        tries=0
+    fi
+    echo "[amadeos-xsettings] xsettingsd ended ($code), restarting in 2s" >> "$LOG_FILE"
+    sleep 2
+done
