@@ -1,0 +1,7 @@
+// amadeOS: install the packages that a package recommends, as Debian does by default. The amadeOS image is
+// built without them (live-build --apt-recommends false), and live-build leaves its 00recommends with
+// "false" in the image and so in every installed system. This file sorts after it and decides: an update
+// then brings the programs that a new amadeOS release adds as recommendations of amadeos-desktop, and
+// "apt install amadeos-games" brings every game. Software can still switch them off for what it installs
+// (Software > Settings > Install recommended packages); "apt install --no-install-recommends" in a terminal.
+APT::Install-Recommends "true";

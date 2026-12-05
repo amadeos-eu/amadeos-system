@@ -17,5 +17,7 @@ front panel's update cell, the update window and the app store of amadeOS
 refresh the package lists, upgrade, install and remove software through it
 with apt. The administrator's password is asked for everything except
 refreshing the lists. It also lets apt's daily timer fetch the package lists
-once a day, so that waiting updates show without a manual apt update.'''
+once a day, so that waiting updates show without a manual apt update, and
+turns apt's installation of recommended packages back on, which the image
+build switched off, so that updates bring new amadeOS programs.'''
 ]
