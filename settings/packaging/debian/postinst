@@ -1,6 +1,6 @@
 #!/bin/sh
 # amadeos-settings: the classic X11 pointer stays the default when cursor themes are installed
-# (Settings > Accessibility offers the white and black pointers of dmz-cursor-theme).
+# (Settings > Mouse offers the installed ones, and every login sets the chosen pointer).
 set -e
 
 if [ "$1" = "configure" ]; then

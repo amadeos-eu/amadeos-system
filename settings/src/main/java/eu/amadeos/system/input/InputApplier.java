@@ -31,6 +31,26 @@ public class InputApplier {
         return apply(XCommands.all(settings, pointerButtons()));
     }
 
+    /**
+     * Applies the pointer: the X resources (their failures are returned), then, without complaint when they are
+     * missing, the GNOME settings and the GTK and default theme files.
+     */
+    public List<XCommands.Command> applyPointer(PointerSettings pointer) {
+        List<XCommands.Command> failed = apply(XCommands.pointer(pointer));
+        applyQuietly(XCommands.pointerGnome(pointer));
+        writeToolkitFiles(pointer);
+        return failed;
+    }
+
+    /** Runs commands whose failure does not matter, e.g. gsettings on a computer without it. */
+    protected void applyQuietly(List<XCommands.Command> commands) {
+        for (XCommands.Command command : commands) run(command, null);
+    }
+
+    protected void writeToolkitFiles(PointerSettings pointer) {
+        ToolkitPointerFiles.user().write(pointer);
+    }
+
     public int pointerButtons() {
         StringBuilder out = new StringBuilder();
         run(XCommands.Command.of("xmodmap", "-pp"), out);
@@ -66,6 +86,9 @@ public class InputApplier {
     public static void main(String[] args) {
         InputApplier applier = new InputApplier();
         List<XCommands.Command> failed = new ArrayList<>(applier.applyAll(InputSettingsStore.user().load()));
+        // The pointer always: without Xcursor.size libXcursor takes the size from the screen's resolution, which
+        // made the classic pointer double or triple size on large screens.
+        failed.addAll(applier.apply(XCommands.pointer(PointerStore.user().load())));
         // Accessibility only when the user changed something, so a computer without xkbset logs no warning.
         AccessibilitySettings accessibility = AccessibilityStore.user().load();
         if (!accessibility.equals(AccessibilitySettings.DEFAULTS)) {

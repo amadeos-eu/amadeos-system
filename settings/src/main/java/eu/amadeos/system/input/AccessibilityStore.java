@@ -33,8 +33,6 @@ public final class AccessibilityStore {
         }
         AccessibilitySettings d = AccessibilitySettings.DEFAULTS;
         return new AccessibilitySettings(
-                enumValue(AccessibilitySettings.Pointer.class, p.getProperty("pointer"), d.pointer()),
-                integer(p, "pointer.size", d.pointerSize()),
                 bool(p, "keys.sticky", d.stickyKeys()),
                 bool(p, "keys.sticky.lock", d.stickyLock()),
                 bool(p, "keys.sticky.twokeys", d.stickyTwoKeys()),
@@ -51,8 +49,6 @@ public final class AccessibilityStore {
 
     public void save(AccessibilitySettings s) {
         Properties p = new Properties();
-        p.setProperty("pointer", s.pointer().id());
-        p.setProperty("pointer.size", Integer.toString(s.pointerSize()));
         p.setProperty("keys.sticky", Boolean.toString(s.stickyKeys()));
         p.setProperty("keys.sticky.lock", Boolean.toString(s.stickyLock()));
         p.setProperty("keys.sticky.twokeys", Boolean.toString(s.stickyTwoKeys()));

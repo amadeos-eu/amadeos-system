@@ -19,6 +19,7 @@ import eu.amadeos.system.notify.NotificationSettingsStore;
 import eu.amadeos.system.display.DisplaySettingsStore;
 import eu.amadeos.system.input.AccessibilityStore;
 import eu.amadeos.system.input.InputSettingsStore;
+import eu.amadeos.system.input.PointerStore;
 import eu.amadeos.system.screen.ScreenSettingsStore;
 
 import java.nio.file.Path;
@@ -36,7 +37,7 @@ record SettingsStores(ScreenSettingsStore screen, ClipboardSettingsStore clipboa
                       StartupSettings startup, UserAutostart autostart, Path servicesDir, LocaleStore locales,
                       DisplaySettingsStore display, ProxyStore proxy, NotificationSettingsStore notifications,
                       Path viewFile, PowerSettingsStore power, RegionalFormats formats, ShortcutStore shortcuts,
-                      AccessibilityStore accessibility) {
+                      AccessibilityStore accessibility, PointerStore pointer) {
     static final String VIEW_FILE = "settings.conf";
 
     /** The sidebar with one page per control, or CDE's row of buttons that open a dialog each. */
@@ -48,7 +49,8 @@ record SettingsStores(ScreenSettingsStore screen, ClipboardSettingsStore clipboa
                 UserAutostart.user(), DesktopServices.SYSTEM_DIR, new LocaleStore(XdgDirectories.amadeosConfigDir()),
                 DisplaySettingsStore.user(), ProxyStore.system(), NotificationSettingsStore.user(),
                 XdgDirectories.amadeosConfigDir().resolve(VIEW_FILE), PowerSettingsStore.user(),
-                new RegionalFormats(XdgDirectories.amadeosConfigDir()), ShortcutStore.user(), AccessibilityStore.user());
+                new RegionalFormats(XdgDirectories.amadeosConfigDir()), ShortcutStore.user(), AccessibilityStore.user(),
+                PointerStore.user());
     }
 
     /** The stores of one directory, for tests. */
@@ -64,7 +66,8 @@ record SettingsStores(ScreenSettingsStore screen, ClipboardSettingsStore clipboa
                 new NotificationSettingsStore(dir.resolve(NotificationSettingsStore.FILE_NAME)), dir.resolve(VIEW_FILE),
                 new PowerSettingsStore(dir.resolve(PowerSettingsStore.FILE_NAME)), new RegionalFormats(dir),
                 new ShortcutStore(dir.resolve(ShortcutStore.FILE_NAME)),
-                new AccessibilityStore(dir.resolve(AccessibilityStore.FILE_NAME)));
+                new AccessibilityStore(dir.resolve(AccessibilityStore.FILE_NAME)),
+                new PointerStore(dir.resolve(PointerStore.FILE_NAME), dir.resolve(AccessibilityStore.FILE_NAME)));
     }
 
     View view() {

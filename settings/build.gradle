@@ -20,10 +20,12 @@ debian = [
     // xset, xmodmap, xrdb and xsetroot apply the keyboard, mouse, bell and backdrop settings, xrandr the
     // monitors; the package helper changes the automatic security updates; pkexec runs the accounts helper
     // /usr/libexec/amadeos-users, whose shadow tools (useradd, usermod, gpasswd, chpasswd) come with passwd.
-    // xkbset switches the keyboard aids of Accessibility on and off; dmz-cursor-theme has its white and black
-    // pointers in three sizes.
+    // xkbset switches the keyboard aids of Accessibility on and off. The cursor themes give Settings > Mouse its
+    // pointers: Adwaita, DMZ white and black, Breeze dark and light, Bibata (modern and original, three colours),
+    // Oxygen (black, blue, white, yellow, Zion) and the hand-drawn Comix cursors in six colours.
     depends    : ['x11-xserver-utils', 'amadeos-packages', 'pkexec', 'passwd', 'xkbset'],
-    recommends : ['dmz-cursor-theme'],
+    recommends : ['dmz-cursor-theme', 'adwaita-icon-theme', 'breeze-cursor-theme', 'bibata-cursor-theme',
+                  'oxygen-cursor-theme', 'comixcursors-righthanded'],
     // The package was amadeos-style while the program was called Style Manager.
     provides   : ['amadeos-style'],
     conflicts  : ['amade-desktop', 'amade-style', 'amadeos-style'],
@@ -32,8 +34,9 @@ debian = [
     description: '''The Settings of the amadeOS desktop, formerly CDE's Style Manager (dtstyle): Color
 (palette and icon theme), Font (size), Backdrop, Workspaces (names), Front Panel
 (clock, status cells), Keyboard, Keyboard Shortcuts (the desktop's keys, which
-the window manager follows, and own commands), Mouse, Beep, Accessibility (high
-contrast, a larger pointer, sticky, slow, bounce and mouse keys), Display (resolution, refresh
+the window manager follows, and own commands), Mouse (with the pointer's theme
+and size), Beep, Accessibility (high
+contrast, sticky, slow, bounce and mouse keys), Display (resolution, refresh
 rate, rotation and arrangement of the monitors), Screen, Window (focus, raising,
 moving), Notifications (pop-ups, Do not disturb, per program), Clipboard, Startup (programs and services at login), Passwords (the
 login keyring), Users and Groups (accounts, administrators, permission

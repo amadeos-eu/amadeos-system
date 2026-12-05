@@ -2,9 +2,12 @@ package eu.amadeos.system.settings;
 
 import eu.amadeos.system.clipboard.ClipboardSettings;
 import eu.amadeos.system.clipboard.ClipboardSettingsStore;
+import eu.amadeos.system.input.CursorThemes;
 import eu.amadeos.system.input.InputApplier;
 import eu.amadeos.system.input.InputSettings;
 import eu.amadeos.system.input.InputSettingsStore;
+import eu.amadeos.system.input.PointerSettings;
+import eu.amadeos.system.input.PointerStore;
 import eu.amadeos.system.input.XCommands;
 import eu.amadeos.system.screen.ScreenSettings;
 import eu.amadeos.system.screen.ScreenSettingsStore;
@@ -240,13 +243,16 @@ class SettingsWindowTest {
         InputControls controls = new InputControls(store, applier);
         SwingUtilities.invokeAndWait(() -> {
             KeyboardPage keyboard = new KeyboardPage(s -> { }, controls);
-            MousePage mouse = new MousePage(s -> { }, controls);
+            MousePage mouse = new MousePage(s -> { }, controls,
+                    new PointerStore(dir.resolve("pointer.conf"), null), new CursorThemes(List.of()));
             BeepPage beep = new BeepPage(s -> { }, controls);
             assertEquals("Keyboard applied", keyboard.apply());
             assertEquals(InputSettings.DEFAULTS, store.load());
             assertTrue(applier.lines().contains("xset r rate 660 25"), applier.lines().toString());
             assertTrue(mouse.apply().startsWith("Mouse applied"));
             assertTrue(applier.lines().contains("xmodmap -e pointer = 1 2 3 4 5"), applier.lines().toString());
+            assertTrue(applier.lines().contains("xrdb -nocpp -merge"), "the pointer is applied with the mouse");
+            assertEquals(PointerSettings.DEFAULTS, applier.toolkitPointer);
             beep.apply();
             assertTrue(applier.lines().contains("xset b 50 400 100"));
         });
@@ -331,9 +337,21 @@ class SettingsWindowTest {
             return List.of();
         }
 
+        PointerSettings toolkitPointer;
+
         @Override
         public int pointerButtons() {
             return 5;
+        }
+
+        @Override
+        protected void applyQuietly(List<XCommands.Command> list) {
+            commands.addAll(list);
+        }
+
+        @Override
+        protected void writeToolkitFiles(PointerSettings pointer) {
+            toolkitPointer = pointer;
         }
 
         List<String> lines() {

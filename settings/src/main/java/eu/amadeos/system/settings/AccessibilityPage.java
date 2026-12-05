@@ -4,7 +4,6 @@ import eu.amadeos.commons.theme.DesktopTheme;
 import eu.amadeos.system.base.theme.ThemeManager;
 import eu.amadeos.system.input.AccessibilitySettings;
 import eu.amadeos.system.input.AccessibilitySettings.Contrast;
-import eu.amadeos.system.input.AccessibilitySettings.Pointer;
 import eu.amadeos.system.input.AccessibilityStore;
 import eu.amadeos.system.input.XCommands;
 import eu.amadeos.system.settings.InputControls.LabeledSlider;
@@ -17,16 +16,15 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import java.awt.Component;
-import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Accessibility: seeing (high contrast palette, text size, a larger or darker mouse pointer), typing (XKB's sticky,
- * slow and bounce keys) and the pointer without a mouse (mouse keys). The keyboard aids and the pointer are
- * applied with {@code xkbset}, {@code xrdb} and {@code xsetroot} and again at every login; high contrast is a
- * palette like the others, so it stays until another palette is chosen.
+ * Accessibility: seeing (high contrast palette, text size, a button to the pointer on the Mouse page), typing (XKB's
+ * sticky, slow and bounce keys) and the pointer without a mouse (mouse keys). The keyboard aids are applied with
+ * {@code xkbset} and again at every login; high contrast is a palette like the others, so it stays until another
+ * palette is chosen.
  */
 final class AccessibilityPage extends SettingsPage {
     /** The palettes, so tests need no desktop: the current one and a way to switch. */
@@ -42,9 +40,6 @@ final class AccessibilityPage extends SettingsPage {
     private final AccessibilitySettings saved;
 
     private final JComboBox<Contrast> contrast = new JComboBox<>(Contrast.values());
-    private final JComboBox<Pointer> pointer = new JComboBox<>(Pointer.values());
-    private final JComboBox<Integer> pointerSize = new JComboBox<>(
-            Arrays.stream(AccessibilitySettings.POINTER_SIZES).boxed().toArray(Integer[]::new));
     private final JCheckBox sticky = new JCheckBox(SettingsTexts.get("accessibility.sticky"));
     private final JCheckBox stickyLock = new JCheckBox(SettingsTexts.get("accessibility.sticky.lock"));
     private final JCheckBox stickyTwoKeys = new JCheckBox(SettingsTexts.get("accessibility.sticky.twokeys"));
@@ -56,12 +51,13 @@ final class AccessibilityPage extends SettingsPage {
     private final JCheckBox feedback = new JCheckBox(SettingsTexts.get("accessibility.feedback"));
     private final JCheckBox mouseKeys = new JCheckBox(SettingsTexts.get("accessibility.mousekeys"));
 
-    AccessibilityPage(Consumer<String> status, AccessibilityStore store, InputControls controls, Runnable openFont) {
-        this(status, store, controls, openFont, Themes.desktop());
+    AccessibilityPage(Consumer<String> status, AccessibilityStore store, InputControls controls, Runnable openFont,
+                      Runnable openMouse) {
+        this(status, store, controls, openFont, openMouse, Themes.desktop());
     }
 
     AccessibilityPage(Consumer<String> status, AccessibilityStore store, InputControls controls, Runnable openFont,
-                      Themes themes) {
+                      Runnable openMouse, Themes themes) {
         super(SettingsCategory.ACCESSIBILITY, status);
         this.store = store;
         this.controls = controls;
@@ -71,19 +67,18 @@ final class AccessibilityPage extends SettingsPage {
         bounceMs = new LabeledSlider(50, 1000, saved.bounceKeysMs(), v -> v + " ms");
 
         contrast.setRenderer(AccessibilityPage.<Contrast>renderer(c -> SettingsTexts.get("accessibility.contrast." + c.id())));
-        pointer.setRenderer(AccessibilityPage.<Pointer>renderer(p -> SettingsTexts.get("accessibility.pointer." + p.id())));
-        pointerSize.setRenderer(AccessibilityPage.<Integer>renderer(size -> SettingsTexts.format("accessibility.pointer.size." + size, size)));
-        pointer.addActionListener(e -> updateEnabled());
         for (JCheckBox box : new JCheckBox[]{sticky, slow, bounce}) box.addActionListener(e -> updateEnabled());
         JButton textSize = new JButton(SettingsTexts.get("accessibility.textsize.button"));
         textSize.addActionListener(e -> openFont.run());
+        JButton pointerButton = new JButton(SettingsTexts.get("accessibility.pointer.button"));
+        pointerButton.addActionListener(e -> openMouse.run());
         show(saved);
 
         JPanel seeing = section(SettingsTexts.get("accessibility.seeing"),
                 InputControls.form(
                         SettingsTexts.get("accessibility.contrast"), line0(contrast),
                         SettingsTexts.get("accessibility.textsize"), line0(textSize),
-                        SettingsTexts.get("accessibility.pointer"), line0(pointer, new JLabel(SettingsTexts.get("accessibility.pointer.size")), pointerSize)),
+                        SettingsTexts.get("accessibility.pointer"), line0(pointerButton)),
                 note(SettingsTexts.get("accessibility.pointer.note")));
         JPanel typing = section(SettingsTexts.get("accessibility.typing"),
                 line(sticky), indented(stickyLock), indented(stickyTwoKeys),
@@ -124,8 +119,6 @@ final class AccessibilityPage extends SettingsPage {
 
     private void show(AccessibilitySettings a) {
         contrast.setSelectedItem(contrastOf(themes.current().get()));
-        pointer.setSelectedItem(a.pointer());
-        pointerSize.setSelectedItem(a.pointerSize());
         sticky.setSelected(a.stickyKeys());
         stickyLock.setSelected(a.stickyLock());
         stickyTwoKeys.setSelected(a.stickyTwoKeys());
@@ -160,8 +153,7 @@ final class AccessibilityPage extends SettingsPage {
 
     /** The settings as shown; the palette to go back to is taken on Apply. */
     AccessibilitySettings settings() {
-        return saved.withPointer((Pointer) pointer.getSelectedItem(), (Integer) pointerSize.getSelectedItem())
-                .withKeys(sticky.isSelected(), stickyLock.isSelected(), stickyTwoKeys.isSelected(), slow.isSelected(),
+        return saved.withKeys(sticky.isSelected(), stickyLock.isSelected(), stickyTwoKeys.isSelected(), slow.isSelected(),
                         slowMs.value(), bounce.isSelected(), bounceMs.value(), mouseKeys.isSelected(),
                         gestures.isSelected(), feedback.isSelected())
                 .withContrast((Contrast) contrast.getSelectedItem(), saved.previousTheme());

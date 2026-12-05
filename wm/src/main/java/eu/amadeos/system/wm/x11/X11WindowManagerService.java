@@ -1576,7 +1576,7 @@ public final class X11WindowManagerService implements AutoCloseable {
     /**
      * libXcursor takes the pointer theme and size from the resources this connection saw when it opened, so the
      * WM hands it the current {@code Xcursor.theme} and {@code Xcursor.size} itself: at start and whenever
-     * {@code xrdb} rewrites {@code RESOURCE_MANAGER} (Settings &gt; Accessibility).
+     * {@code xrdb} rewrites {@code RESOURCE_MANAGER} (Settings &gt; Mouse).
      */
     private void followPointerResources() {
         try {
