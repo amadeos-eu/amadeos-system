@@ -8,6 +8,7 @@ import eu.amadeos.system.base.process.ProcessLauncher;
 import eu.amadeos.system.base.theme.IconManager;
 import eu.amadeos.system.base.theme.ThemeManager;
 import eu.amadeos.system.base.x11.X11EwmhHelper;
+import eu.amadeos.system.base.xdg.ApplicationsWatcher;
 import eu.amadeos.system.base.xdg.XdgApplicationManager;
 import eu.amadeos.system.base.xdg.XdgCategory;
 import eu.amadeos.system.base.xdg.XdgDesktopEntry;
@@ -159,6 +160,20 @@ public final class HorizonDock extends JFrame {
         ConfigWatcher watch = new ConfigWatcher(eu.amadeos.system.base.xdg.XdgDirectories.amadeosConfigDir(),
                 Set.of(DockSettings.FILE_NAME), "dock-settings", () -> SwingUtilities.invokeLater(this::reloadSettings));
         watch.start();
+        // --8<-- [start:follow]
+        // Programs installed or removed while the session runs (a .deb, a snap, a desktop file in
+        // ~/.local/share/applications): read the desktop entries again, so that the dock knows the new program's
+        // windows (its icon, Keep in Dock) and the drawers, the programs menu and the search list it, as the
+        // Front Panel does. Without this they appeared only after the next login.
+        ApplicationsWatcher.start(XdgApplicationManager.getApplicationDirectories(), ApplicationsWatcher.SETTLE_MILLIS,
+                () -> {
+                    XdgApplicationManager.getInstance().reload();
+                    SwingUtilities.invokeLater(() -> {
+                        windowIcons.clear();
+                        rebuild();
+                    });
+                });
+        // --8<-- [end:follow]
         ThemeManager.addListener(theme -> SwingUtilities.invokeLater(() -> {
             windowIcons.clear();
             THEME_ICONS.clear();
