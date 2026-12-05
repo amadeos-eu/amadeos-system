@@ -10,15 +10,19 @@ import java.util.Optional;
 import java.util.logging.Logger;
 
 import eu.amadeos.system.display.DisplayApplier;
+import eu.amadeos.system.display.DisplayScale;
 import eu.amadeos.system.display.DisplaySettingsStore;
 import eu.amadeos.system.display.Output;
+import eu.amadeos.system.display.ScaleStore;
 
 /**
  * The monitors of the login screen. Settings > Display keeps the user's monitor layout in
  * {@code ~/.config/amadeos/display.conf}, and the session sets it at login; before that the X server shows the
  * layout it starts with, so a laptop whose own screen was switched off greeted on that screen. The display
  * manager therefore sets the layout of the user it proposes (the last one who logged in) before the greeter
- * opens, and puts the login card on the primary monitor.
+ * opens, and puts the login card on the primary monitor. It also takes that user's scale from Settings &gt;
+ * Display ({@code scale.conf}), or the automatic one of the monitors, so the login screen of a screen with many
+ * pixels is as large as the desktop after it.
  *
  * <p>The display manager runs as root, so it can read every user's file. It reads only a regular file, not a
  * link, and the store accepts only numbers and the names of the connected monitors, which go to xrandr as
@@ -61,9 +65,65 @@ public final class LoginMonitors {
         }
     }
 
+    /** The scale file of a user with this home folder. */
+    static Path scaleFile(Path home) {
+        return home.resolve(".config").resolve("amadeos").resolve(ScaleStore.FILE_NAME);
+    }
+
+    /**
+     * The scale of the login screen: the one the user chose in Settings &gt; Display, else (Automatic, an unknown
+     * user) the automatic one of the monitors connected now.
+     */
+    public DisplayScale scaleOf(String user) {
+        Optional<Path> home = user == null || user.isBlank() ? Optional.empty()
+                : UserAccount.lookup(user).map(a -> Path.of(a.home()));
+        return scaleIn(home.orElse(null));
+    }
+
+    /** The scale kept in the {@code scale.conf} under this home folder (null: none), else the automatic one. */
+    DisplayScale scaleIn(Path home) {
+        Optional<DisplayScale> chosen = Optional.empty();
+        if (home != null && Files.isRegularFile(scaleFile(home), LinkOption.NOFOLLOW_LINKS)) {
+            chosen = new ScaleStore(scaleFile(home)).chosen();
+        }
+        return chosen.orElseGet(() -> DisplayScale.automatic(applier.query()));
+    }
+
+    // --8<-- [start:login-scale]
+    /**
+     * Makes Java draw the login screen at this scale: {@code sun.java2d.uiScale}, which AWT reads once, when it
+     * starts, so this has to run before the first window. A value given on the command line wins.
+     *
+     * @return the whole factor Java draws with, 1 or 2 (X11 knows no fractions)
+     */
+    public static int useScale(DisplayScale scale) {
+        if (System.getProperty("sun.java2d.uiScale") == null) {
+            System.setProperty("sun.java2d.uiScale", Integer.toString(scale.factor()));
+        }
+        try {
+            return Math.max(1, (int) Math.round(Double.parseDouble(System.getProperty("sun.java2d.uiScale"))));
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+    // --8<-- [end:login-scale]
+
     /** Where the login card goes: the primary monitor, else the leftmost one; empty if xrandr cannot tell. */
     public Optional<Rectangle> loginArea() {
         return loginArea(applier.query());
+    }
+
+    /**
+     * {@link #loginArea()} in the units Java draws with at this factor: xrandr counts the screen's pixels, a
+     * window at uiScale 2 is placed in half of them.
+     */
+    public Optional<Rectangle> loginArea(int factor) {
+        return loginArea().map(r -> scaled(r, factor));
+    }
+
+    static Rectangle scaled(Rectangle device, int factor) {
+        if (factor <= 1) return device;
+        return new Rectangle(device.x / factor, device.y / factor, device.width / factor, device.height / factor);
     }
 
     static Optional<Rectangle> loginArea(List<Output> outputs) {
