@@ -2,6 +2,7 @@ package eu.amadeos.system.settings;
 
 import eu.amadeos.system.display.DisplayApplier;
 import eu.amadeos.system.input.InputApplier;
+import eu.amadeos.system.xsettings.XSettingsSync;
 
 import java.util.Arrays;
 
@@ -10,7 +11,8 @@ import java.util.Arrays;
  * backdrop} (or another control) opens them at that control, {@code amadeos-settings input} applies the
  * keyboard, mouse and bell settings (started at login by {@code /etc/amadeos/autostart.d/10-amadeos-input} and
  * on Apply in the Settings), {@code amadeos-settings display-apply} sets the saved monitor layout (started at
- * login by {@code /etc/amadeos/autostart.d/15-amadeos-display}). {@code amadeos-style}, the name of the Settings,
+ * login by {@code /etc/amadeos/autostart.d/15-amadeos-display}), {@code amadeos-settings xsettings} writes the
+ * configuration of the XSETTINGS daemon (started at login by {@code /etc/amadeos/autostart.d/12-amadeos-xsettings}). {@code amadeos-style}, the name of the Settings,
  * still works.
  */
 public final class SettingsLauncher {
@@ -24,6 +26,8 @@ public final class SettingsLauncher {
             case "input" -> InputApplier.main(rest);
             // "display" opens the Display control; this sets the saved monitor layout at login.
             case "display-apply" -> DisplayApplier.main(rest);
+            // Writes the XSETTINGS daemon's file at login (/etc/amadeos/autostart.d/12-amadeos-xsettings).
+            case "xsettings" -> XSettingsSync.main(rest);
             // "style", "settings" and "config" are names used before.
             case "", "style", "settings", "config" -> SettingsWindow.main(rest);
             default -> {
@@ -31,7 +35,7 @@ public final class SettingsLauncher {
                     SettingsWindow.main(args);
                 } else {
                     System.err.println("Usage: amadeos-settings [input | color | font | backdrop | workspaces | panel"
-                            + " | keyboard | mouse | beep | display | display-apply | screen | power | window | notifications | clipboard | startup | applications | network | bluetooth | printers | users | passwords | updates"
+                            + " | keyboard | mouse | beep | display | display-apply | xsettings | screen | power | window | notifications | clipboard | startup | applications | network | bluetooth | printers | users | passwords | updates"
                             + " | language | datetime]");
                     System.exit(2);
                 }

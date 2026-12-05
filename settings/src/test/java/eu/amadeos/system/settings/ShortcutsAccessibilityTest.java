@@ -71,6 +71,10 @@ class ShortcutsAccessibilityTest {
                 commands.forEach(c -> run.add(c.args()));
                 return List.of();
             }
+
+            @Override
+            public void syncToolkits() {
+            }
         };
         InputControls controls = new InputControls(new InputSettingsStore(dir.resolve("input.conf")), applier);
         AccessibilityStore store = new AccessibilityStore(dir.resolve(AccessibilityStore.FILE_NAME));

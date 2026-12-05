@@ -36,6 +36,8 @@ final class InputControls {
     String saveAndApply(InputSettings settings, List<XCommands.Command> commands, String what) {
         store.save(settings);
         List<XCommands.Command> failed = applier.apply(commands);
+        // The double-click time also goes to GTK and Java through the XSETTINGS daemon.
+        applier.syncToolkits();
         return failed.isEmpty() ? SettingsTexts.format("status.applied", what)
                 : SettingsTexts.format("status.not.run", what, failed.getFirst().args().getFirst());
     }

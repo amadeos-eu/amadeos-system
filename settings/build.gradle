@@ -22,8 +22,12 @@ debian = [
     // /usr/libexec/amadeos-users, whose shadow tools (useradd, usermod, gpasswd, chpasswd) come with passwd.
     // xkbset switches the keyboard aids of Accessibility on and off. The cursor themes give Settings > Mouse its
     // pointers: Adwaita, DMZ white and black, Breeze dark and light, Bibata (modern and original, three colours),
-    // Oxygen (black, blue, white, yellow, Zion) and the hand-drawn Comix cursors in six colours.
-    depends    : ['x11-xserver-utils', 'amadeos-packages', 'pkexec', 'passwd', 'xkbset'],
+    // Oxygen (black, blue, white, yellow, Zion) and the hand-drawn Comix cursors in six colours. xsettingsd is the
+    // XSETTINGS daemon that passes theme, pointer, font size and double-click time to running GTK and Java
+    // programs (/etc/amadeos/autostart.d/12-amadeos-xsettings); pkill (procps) tells it about a change.
+    // gnome-themes-extra-data (70 KB, no dependencies) gives GTK 3 the theme name Adwaita-dark for dark palettes.
+    depends    : ['x11-xserver-utils', 'amadeos-packages', 'pkexec', 'passwd', 'xkbset', 'xsettingsd', 'procps',
+                  'gnome-themes-extra-data'],
     recommends : ['dmz-cursor-theme', 'adwaita-icon-theme', 'breeze-cursor-theme', 'bibata-cursor-theme',
                   'oxygen-cursor-theme', 'comixcursors-righthanded'],
     // The package was amadeos-style while the program was called Style Manager.
@@ -48,7 +52,11 @@ window manager, the panel and every amade application follow, window.conf for
 the window manager and panel.conf for the Front Panel. amadeos-settings input
 applies the keyboard, mouse, bell and accessibility settings at login
 (/etc/amadeos/autostart.d/10-amadeos-input), amadeos-settings display-apply
-the kept monitor layout (/etc/amadeos/autostart.d/15-amadeos-display). Comes with
+the kept monitor layout (/etc/amadeos/autostart.d/15-amadeos-display).
+/etc/amadeos/autostart.d/12-amadeos-xsettings runs the XSETTINGS daemon
+xsettingsd, which hands the desktop's colours (GTK theme light or dark), mouse
+pointer, font size, smooth text and double-click time to GTK and Java programs,
+also to those already running when something changes. Comes with
 the Halloween palette and its backdrop halloween.png, and the Christmas palette
 with christmas.png (nativity) and christmas-santa.png, and two high contrast
 palettes, white on black and black on white.'''

@@ -3,14 +3,16 @@ package eu.amadeos.system.input;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Hands the pointer to programs that do not read the X resources alone: GTK 3 and 4 take
- * {@code gtk-cursor-theme-name} and {@code gtk-cursor-theme-size} from their {@code settings.ini} (amadeOS runs no
- * XSETTINGS daemon), and the user's default cursor theme {@code ~/.icons/default/index.theme} serves programs
- * that ask for the theme "default". Other lines of these files stay as they are.
+ * {@code gtk-cursor-theme-name} and {@code gtk-cursor-theme-size} from their {@code settings.ini} when no XSETTINGS
+ * daemon runs (while xsettingsd runs, its values win, see {@code XSettingsSync}), and the user's default cursor
+ * theme {@code ~/.icons/default/index.theme} serves programs that ask for the theme "default". Other lines of these
+ * files stay as they are.
  */
 public final class ToolkitPointerFiles {
     private final Path home;
@@ -54,36 +56,10 @@ public final class ToolkitPointerFiles {
     // --8<-- [start:gtk-settings]
     /** The settings.ini text with the two cursor keys set in its [Settings] group, which is added if missing. */
     static String gtkSettings(String old, PointerSettings s) {
-        List<String> lines = new ArrayList<>(old.isEmpty() ? List.of() : List.of(old.split("\n", -1)));
-        if (!lines.isEmpty() && lines.getLast().isEmpty()) lines.removeLast();
-        String name = "gtk-cursor-theme-name=" + s.theme();
-        String size = "gtk-cursor-theme-size=" + s.size();
-        int group = -1;
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).strip().equals("[Settings]")) group = i;
-        }
-        if (group < 0) {
-            if (!lines.isEmpty()) lines.add("");
-            lines.addAll(List.of("[Settings]", name, size));
-            return String.join("\n", lines) + "\n";
-        }
-        boolean nameSet = false;
-        boolean sizeSet = false;
-        int end = group + 1;
-        while (end < lines.size() && !lines.get(end).strip().startsWith("[")) {
-            String key = lines.get(end).split("=", 2)[0].strip();
-            if (key.equals("gtk-cursor-theme-name")) {
-                lines.set(end, name);
-                nameSet = true;
-            } else if (key.equals("gtk-cursor-theme-size")) {
-                lines.set(end, size);
-                sizeSet = true;
-            }
-            end++;
-        }
-        if (!sizeSet) lines.add(group + 1, size);
-        if (!nameSet) lines.add(group + 1, name);
-        return String.join("\n", lines) + "\n";
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("gtk-cursor-theme-name", s.theme());
+        values.put("gtk-cursor-theme-size", Integer.toString(s.size()));
+        return GtkSettingsIni.set(old, values);
     }
     // --8<-- [end:gtk-settings]
 }

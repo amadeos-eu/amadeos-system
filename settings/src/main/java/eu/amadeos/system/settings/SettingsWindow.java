@@ -135,6 +135,8 @@ public final class SettingsWindow extends JFrame {
         });
         // The Settings change the theme and the font size themselves; restyle their windows like any application.
         ThemeManager.addListener(theme -> SwingUtilities.invokeLater(() -> AmadeUI.apply(theme)));
+        // GTK and Java programs follow the colours (light or dark) and the font size through the XSETTINGS daemon.
+        ThemeManager.addListener(theme -> Thread.ofVirtual().name("xsettings").start(applier::syncToolkits));
         showView(stores.view());
         setLocationByPlatform(true);
     }

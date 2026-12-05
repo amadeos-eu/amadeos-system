@@ -354,6 +354,13 @@ class SettingsWindowTest {
             toolkitPointer = pointer;
         }
 
+        int toolkitSyncs;
+
+        @Override
+        public void syncToolkits() {
+            toolkitSyncs++;
+        }
+
         List<String> lines() {
             return commands.stream().map(c -> String.join(" ", c.args())).toList();
         }
