@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.BorderFactory;
@@ -26,6 +27,8 @@ import javax.swing.Timer;
 import eu.amadeos.system.base.process.ProcessLauncher;
 import eu.amadeos.system.base.theme.ThemeManager;
 import eu.amadeos.system.base.xdg.XdgDirectories;
+import eu.amadeos.commons.app.AppInfo;
+import eu.amadeos.commons.app.SingleInstance;
 import eu.amadeos.commons.theme.DesktopTheme;
 
 /**
@@ -43,11 +46,19 @@ public final class LogViewer extends JFrame {
     private final Timer followTimer = new Timer(FOLLOW_MILLIS, e -> reload());
     private boolean loading;
 
+    /** The log viewer as a program: one window per user and display. */
+    static final AppInfo APP = new AppInfo("amadeos-logviewer", "Session Diagnostics & Logs", "logviewer");
+
     public static void main(String[] args) {
+        // A second start brings the open window to the front.
+        Optional<SingleInstance> instance = SingleInstance.claim(APP, List.of(args));
+        if (instance.isEmpty()) return;
         SwingUtilities.invokeLater(() -> {
             // Install the desktop look before the window's fields are made, or they keep Swing's light defaults
             ThemeManager.currentTheme();
-            new LogViewer().setVisible(true);
+            LogViewer viewer = new LogViewer();
+            viewer.setVisible(true);
+            instance.get().listen(request -> SingleInstance.toFront(viewer), viewer::isDisplayable);
         });
     }
 
