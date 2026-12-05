@@ -12,8 +12,16 @@ public interface DecorationTheme {
 
     /** Paints the frame of a window; a style that needs more than the title (the icon, maximised) overrides it. */
     default void paintFrame(Graphics2D g, FrameWindow frame) {
-        paintFrame(g, frame.frameWidth(), frame.frameHeight(), frame.displayedTitle(), frame.isActive(),
-                frame.hoveredButton(), frame.pressedButton());
+        paintFrame(g, frame, frame.frameWidth(), frame.frameHeight(), frame.cornerRadius());
+    }
+
+    /**
+     * Paints the frame of a window at a given size and corner radius in the style's units, which differ from the
+     * frame's screen pixels on a scaled desktop ({@link ScaledDecorationTheme}).
+     */
+    default void paintFrame(Graphics2D g, FrameWindow frame, int width, int height, int radius) {
+        paintFrame(g, width, height, frame.displayedTitle(), frame.isActive(), frame.hoveredButton(),
+                frame.pressedButton());
     }
 
     /**

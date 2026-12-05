@@ -9,7 +9,10 @@ import eu.amadeos.system.display.DisplaySettingsStore;
 import eu.amadeos.system.display.Output;
 import eu.amadeos.system.display.OutputSetting;
 import eu.amadeos.system.display.Rotation;
+import eu.amadeos.system.display.DisplayScale;
+import eu.amadeos.system.display.ScaleStore;
 import eu.amadeos.system.display.Xrandr;
+import eu.amadeos.system.xsettings.ScaleEnvironment;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -50,6 +53,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -57,13 +61,20 @@ import java.util.function.Consumer;
  * are on, where they stand next to each other (dragged in the arrangement) and which is the primary one, or the
  * same picture on all. Apply sets the layout and asks whether to keep it; without an answer the old layout
  * comes back after {@value #KEEP_SECONDS} seconds, as on other systems. A kept layout is saved in
- * {@code display.conf} for this set of monitors and set again at every login.
+ * {@code display.conf} for this set of monitors and set again at every login. Scale, below, makes everything
+ * larger on screens with many pixels ({@code scale.conf}).
  */
 final class DisplayPage extends SettingsPage {
     static final int KEEP_SECONDS = 15;
 
     private final DisplayApplier displays;
     private final DisplaySettingsStore store;
+    private final ScaleStore scales;
+    /** Hands a new scale to the GTK programs that are open (XSETTINGS). */
+    private final Runnable scaleChanged;
+    /** Automatic (an empty value) or a percentage. */
+    private final JComboBox<Optional<DisplayScale>> scale = new JComboBox<>();
+    private Optional<DisplayScale> appliedScale = Optional.empty();
     private final List<Output> outputs = new ArrayList<>();
     private final Map<String, OutputSetting> layout = new LinkedHashMap<>();
     private List<OutputSetting> applied = List.of();
@@ -88,9 +99,29 @@ final class DisplayPage extends SettingsPage {
     }
 
     DisplayPage(Consumer<String> status, DisplayApplier displays, DisplaySettingsStore store) {
+        this(status, displays, store, new ScaleStore(store.file().resolveSibling(ScaleStore.FILE_NAME)), () -> { });
+    }
+
+    DisplayPage(Consumer<String> status, DisplayApplier displays, DisplaySettingsStore store, ScaleStore scales,
+                Runnable scaleChanged) {
         super(SettingsCategory.DISPLAY, status);
         this.displays = displays;
         this.store = store;
+        this.scales = scales;
+        this.scaleChanged = scaleChanged;
+        scale.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+                                                          boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                if (value instanceof Optional<?> o) setText(scaleLabel(o.map(DisplayScale.class::cast)));
+                return this;
+            }
+        });
+        scale.addItem(Optional.empty());
+        for (int percent : DisplayScale.STEPS) scale.addItem(Optional.of(new DisplayScale(percent)));
+        appliedScale = scales.chosen();
+        scale.setSelectedItem(appliedScale);
 
         monitor.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -189,8 +220,12 @@ final class DisplayPage extends SettingsPage {
         addRow(form, 3, SettingsTexts.get("display.rate"), rate);
         addRow(form, 4, SettingsTexts.get("display.rotation"), rotation);
 
+        JPanel scaleBox = section(SettingsTexts.get("display.scale.title"),
+                line(new JLabel(SettingsTexts.get("display.scale")), scale),
+                note(SettingsTexts.get("display.scale.hint")));
+
         layoutSections(arrangementBox, form, note(SettingsTexts.get("display.arrangement.hint")),
-                note(SettingsTexts.format("display.hint", KEEP_SECONDS)));
+                note(SettingsTexts.format("display.hint", KEEP_SECONDS)), scaleBox);
         reload();
     }
 
@@ -397,11 +432,12 @@ final class DisplayPage extends SettingsPage {
     // --8<-- [start:apply]
     @Override
     protected String apply() {
+        String scaled = applyScale();
         List<OutputSetting> wanted = Xrandr.normalized(settings());
-        if (wanted.isEmpty()) return SettingsTexts.get("display.none");
+        if (wanted.isEmpty()) return scaled != null ? scaled : SettingsTexts.get("display.none");
         if (wanted.equals(Xrandr.normalized(applied))) {
             store.save(wanted);
-            return SettingsTexts.format("status.applied", SettingsCategory.DISPLAY.label());
+            return scaled != null ? scaled : SettingsTexts.format("status.applied", SettingsCategory.DISPLAY.label());
         }
         List<OutputSetting> previous = applied;
         if (!displays.apply(wanted)) {
@@ -422,6 +458,33 @@ final class DisplayPage extends SettingsPage {
         return null;
     }
     // --8<-- [end:apply]
+
+    // --8<-- [start:apply-scale]
+    /**
+     * Saves a changed scale and hands it to the programs that can follow at once: GTK through the XSETTINGS daemon,
+     * Chromium, Firefox and LibreOffice started afterwards through {@code Xft.dpi}. The whole factor reaches Java
+     * programs, the window manager and the panels at the next login. Returns the status message, null if the
+     * scale did not change.
+     */
+    private String applyScale() {
+        @SuppressWarnings("unchecked")
+        Optional<DisplayScale> wanted = (Optional<DisplayScale>) scale.getSelectedItem();
+        if (wanted == null || wanted.equals(appliedScale)) return null;
+        DisplayScale before = appliedScale.orElseGet(() -> DisplayScale.automatic(outputs));
+        DisplayScale after = wanted.orElseGet(() -> DisplayScale.automatic(outputs));
+        scales.save(wanted);
+        appliedScale = wanted;
+        ScaleEnvironment.setResources(after);
+        scaleChanged.run();
+        return SettingsTexts.format(after.factor() != before.factor() ? "display.scale.relogin" : "display.scale.applied",
+                after.toString());
+    }
+    // --8<-- [end:apply-scale]
+
+    private String scaleLabel(Optional<DisplayScale> value) {
+        return value.map(DisplayScale::toString).orElseGet(() ->
+                SettingsTexts.format("display.scale.auto", DisplayScale.automatic(outputs).toString()));
+    }
 
     @Override
     protected void cancelled() {

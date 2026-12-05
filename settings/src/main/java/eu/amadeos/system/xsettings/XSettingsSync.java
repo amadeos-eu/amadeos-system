@@ -2,6 +2,8 @@ package eu.amadeos.system.xsettings;
 
 import eu.amadeos.commons.theme.ThemeStore;
 import eu.amadeos.system.base.xdg.XdgDirectories;
+import eu.amadeos.system.display.DisplayApplier;
+import eu.amadeos.system.display.ScaleStore;
 import eu.amadeos.system.input.GtkSettingsIni;
 import eu.amadeos.system.input.InputSettingsStore;
 import eu.amadeos.system.input.PointerStore;
@@ -54,8 +56,8 @@ public final class XSettingsSync {
     public static XSettingsSync user() {
         Path amadeos = XdgDirectories.amadeosConfigDir();
         return new XSettingsSync(amadeos, amadeos.getParent(), () -> ToolkitSettings.of(ThemeStore.system().current(),
-                PointerStore.user().load(), InputSettingsStore.user().load().mouse().doubleClickMs()),
-                XSettingsSync::runQuietly);
+                PointerStore.user().load(), InputSettingsStore.user().load().mouse().doubleClickMs(),
+                ScaleStore.user().effective(new DisplayApplier()::query)), XSettingsSync::runQuietly);
     }
 
     // --8<-- [start:update]

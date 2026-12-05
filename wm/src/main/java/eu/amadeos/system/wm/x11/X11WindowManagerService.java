@@ -104,7 +104,9 @@ public final class X11WindowManagerService implements AutoCloseable {
     private final Pointer gc;
     private final Pointer xorGc;
     /** Motif frames for the classic look, Horizon frames for Horizon; every frame holds this one object. */
-    private final SwitchableDecorationTheme theme = new SwitchableDecorationTheme(ThemeManager.currentTheme());
+    // Frames twice as large on a desktop scaled to 175 or 200 % (Settings > Display > Scale, sun.java2d.uiScale=2).
+    private final SwitchableDecorationTheme theme = new SwitchableDecorationTheme(ThemeManager.currentTheme(),
+            (int) Math.round(X11EwmhHelper.uiScale()));
     private final Map<Long, FrameWindow> clientToFrame;
     /**
      * Where the frame of a withdrawn (hidden) client was, and where the client was put on the root: if it is

@@ -1,5 +1,7 @@
 package eu.amadeos.system.input;
 
+import eu.amadeos.system.display.DisplayApplier;
+import eu.amadeos.system.display.ScaleStore;
 import eu.amadeos.system.xsettings.XSettingsSync;
 
 import java.io.IOException;
@@ -38,10 +40,15 @@ public class InputApplier {
      * missing, the GNOME settings and the GTK and default theme files.
      */
     public List<XCommands.Command> applyPointer(PointerSettings pointer) {
-        List<XCommands.Command> failed = apply(XCommands.pointer(pointer));
+        List<XCommands.Command> failed = apply(XCommands.pointer(pointer, scaleFactor()));
         applyQuietly(XCommands.pointerGnome(pointer));
         writeToolkitFiles(pointer);
         return failed;
+    }
+
+    /** The whole factor of Settings &gt; Display &gt; Scale in effect, 1 or 2. */
+    protected int scaleFactor() {
+        return ScaleStore.user().effective(new DisplayApplier()::query).factor();
     }
 
     /** Runs commands whose failure does not matter, e.g. gsettings on a computer without it. */
@@ -99,7 +106,7 @@ public class InputApplier {
         List<XCommands.Command> failed = new ArrayList<>(applier.applyAll(InputSettingsStore.user().load()));
         // The pointer always: without Xcursor.size libXcursor takes the size from the screen's resolution, which
         // made the classic pointer double or triple size on large screens.
-        failed.addAll(applier.apply(XCommands.pointer(PointerStore.user().load())));
+        failed.addAll(applier.apply(XCommands.pointer(PointerStore.user().load(), applier.scaleFactor())));
         // Accessibility only when the user changed something, so a computer without xkbset logs no warning.
         AccessibilitySettings accessibility = AccessibilityStore.user().load();
         if (!accessibility.equals(AccessibilitySettings.DEFAULTS)) {

@@ -104,9 +104,17 @@ public final class XCommands {
      * a cursor theme, so that its cursors have names as well.
      */
     public static List<Command> pointer(PointerSettings p) {
+        return pointer(p, 1);
+    }
+
+    /**
+     * The same on a scaled desktop (Settings &gt; Display &gt; Scale): X programs draw the pointer in screen pixels,
+     * so its size grows with the whole scale factor; GTK scales its own pointer.
+     */
+    public static List<Command> pointer(PointerSettings p, int factor) {
         return List.of(
                 new Command(List.of("xrdb", "-nocpp", "-merge"),
-                        "Xcursor.theme: " + p.theme() + "\nXcursor.size: " + p.size() + "\n"),
+                        "Xcursor.theme: " + p.theme() + "\nXcursor.size: " + p.size() * Math.max(1, factor) + "\n"),
                 Command.of("xsetroot", "-cursor_name", "left_ptr"));
     }
 

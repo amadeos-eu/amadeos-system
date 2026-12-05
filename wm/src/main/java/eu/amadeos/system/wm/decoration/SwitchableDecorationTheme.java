@@ -13,16 +13,29 @@ import java.awt.Graphics2D;
 public final class SwitchableDecorationTheme implements DecorationTheme {
     private final MotifDecorationTheme motif;
     private final HorizonDecorationTheme horizon;
+    /** The two styles as drawn: themselves, or scaled on a scaled desktop. */
+    private final DecorationTheme motifDrawn;
+    private final DecorationTheme horizonDrawn;
     private volatile DecorationTheme current;
 
     public SwitchableDecorationTheme(DesktopTheme theme) {
+        this(theme, 1);
+    }
+
+    /**
+     * @param factor the whole scale of the desktop (Settings &gt; Display &gt; Scale): 1, or 2 to draw frames twice
+     *               as large
+     */
+    public SwitchableDecorationTheme(DesktopTheme theme, int factor) {
         this.motif = new MotifDecorationTheme(FrameMetrics.defaultMotif(), theme);
         this.horizon = new HorizonDecorationTheme(theme);
+        this.motifDrawn = factor > 1 ? new ScaledDecorationTheme(motif, factor) : motif;
+        this.horizonDrawn = factor > 1 ? new ScaledDecorationTheme(horizon, factor) : horizon;
         this.current = styleOf(theme);
     }
 
     private DecorationTheme styleOf(DesktopTheme theme) {
-        return theme != null && theme.look() == DesktopLook.HORIZON ? horizon : motif;
+        return theme != null && theme.look() == DesktopLook.HORIZON ? horizonDrawn : motifDrawn;
     }
 
     /** Takes the colours of the theme and the frame style of its look; true if the style (and its measures) changed. */
@@ -59,6 +72,11 @@ public final class SwitchableDecorationTheme implements DecorationTheme {
     @Override
     public void paintFrame(Graphics2D g, FrameWindow frame) {
         current.paintFrame(g, frame);
+    }
+
+    @Override
+    public void paintFrame(Graphics2D g, FrameWindow frame, int width, int height, int radius) {
+        current.paintFrame(g, frame, width, height, radius);
     }
 
     @Override
