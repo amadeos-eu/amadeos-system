@@ -63,9 +63,9 @@ public final class HorizonDecorationTheme implements DecorationTheme {
     }
 
     @Override
-    public void paintFrame(Graphics2D g, FrameWindow frame) {
-        paint(g, frame.frameWidth(), frame.frameHeight(), frame.displayedTitle(), frame.isActive(),
-                frame.hoveredButton(), frame.pressedButton(), frame.icon(), frame.cornerRadius());
+    public void paintFrame(Graphics2D g, FrameWindow frame, int width, int height, int radius) {
+        paint(g, width, height, frame.displayedTitle(), frame.isActive(),
+                frame.hoveredButton(), frame.pressedButton(), frame.icon(), radius);
     }
 
     // --8<-- [start:paint]

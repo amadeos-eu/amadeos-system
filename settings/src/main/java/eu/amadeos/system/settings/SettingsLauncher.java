@@ -2,6 +2,7 @@ package eu.amadeos.system.settings;
 
 import eu.amadeos.system.display.DisplayApplier;
 import eu.amadeos.system.input.InputApplier;
+import eu.amadeos.system.xsettings.ScaleEnvironment;
 import eu.amadeos.system.xsettings.XSettingsSync;
 
 import java.util.Arrays;
@@ -28,6 +29,8 @@ public final class SettingsLauncher {
             case "display-apply" -> DisplayApplier.main(rest);
             // Writes the XSETTINGS daemon's file at login (/etc/amadeos/autostart.d/12-amadeos-xsettings).
             case "xsettings" -> XSettingsSync.main(rest);
+            // Prints the scale of Settings > Display for amadeos-session at login and sets Xft.dpi.
+            case "scale-env" -> ScaleEnvironment.main(rest);
             // "style", "settings" and "config" are names used before.
             case "", "style", "settings", "config" -> SettingsWindow.main(rest);
             default -> {
@@ -35,7 +38,7 @@ public final class SettingsLauncher {
                     SettingsWindow.main(args);
                 } else {
                     System.err.println("Usage: amadeos-settings [input | color | font | backdrop | workspaces | panel"
-                            + " | keyboard | mouse | beep | display | display-apply | xsettings | screen | power | window | notifications | clipboard | startup | applications | network | bluetooth | printers | users | passwords | updates"
+                            + " | keyboard | mouse | beep | display | display-apply | xsettings | scale-env | screen | power | window | notifications | clipboard | startup | applications | network | bluetooth | printers | users | passwords | updates"
                             + " | language | datetime]");
                     System.exit(2);
                 }

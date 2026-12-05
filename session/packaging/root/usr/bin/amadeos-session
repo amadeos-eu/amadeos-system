@@ -143,6 +143,15 @@ if [ "$WM_ENABLED" = "true" ] && [ ! -x "$WM_COMMAND" ]; then
     report_error_and_fallback "Window manager not found at $WM_COMMAND (package amadeos-wm)."
 fi
 
+# The scale of Settings > Display (~/.config/amadeos/scale.conf, automatic from the monitor's pixels per inch
+# unless chosen): amadeos-settings sets Xft.dpi for the X programs and prints JDK_JAVA_OPTIONS with the whole
+# factor for every Java program, the window manager and the panel included, and AMADEOS_SCALE. Before the window
+# manager starts and before the environment goes to D-Bus below. GTK gets its factor from the XSETTINGS daemon.
+if [ -x /usr/bin/amadeos-settings ]; then
+    scale_env="$(/usr/bin/amadeos-settings scale-env 2>/dev/null)" && eval "$scale_env"
+    echo "[amadeos-session] Scale ${AMADEOS_SCALE:-100} %${JDK_JAVA_OPTIONS:+, $JDK_JAVA_OPTIONS}"
+fi
+
 # Hand the session's environment (DISPLAY, XAUTHORITY, XDG_CURRENT_DESKTOP, XDG_DATA_DIRS, PATH, language,
 # proxy ...) to the D-Bus user bus and systemd --user, as /etc/X11/Xsession.d does for other X sessions, which
 # this session does not go through. Services they start on demand for the programs of the session (the desktop

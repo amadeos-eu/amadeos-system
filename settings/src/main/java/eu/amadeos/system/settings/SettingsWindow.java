@@ -4,6 +4,7 @@ import eu.amadeos.commons.i18n.Mnemonics;
 import eu.amadeos.commons.swing.AmadeUI;
 import eu.amadeos.commons.theme.DesktopTheme;
 import eu.amadeos.system.base.theme.ThemeManager;
+import eu.amadeos.system.display.ScaleStore;
 import eu.amadeos.system.input.CursorThemes;
 import eu.amadeos.system.input.InputApplier;
 import eu.amadeos.system.settings.SettingsStores.View;
@@ -78,6 +79,7 @@ public final class SettingsWindow extends JFrame {
     }
 
     private final SettingsStores stores;
+    private final InputApplier applier;
     private final SystemAccess system;
     private final InputControls input;
     private final JLabel status = new JLabel(" ");
@@ -123,6 +125,7 @@ public final class SettingsWindow extends JFrame {
     SettingsWindow(SettingsStores stores, InputApplier applier, SystemAccess system) {
         super(SettingsTexts.get("title"));
         this.stores = stores;
+        this.applier = applier;
         this.system = system;
         this.input = new InputControls(stores.input(), applier);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -251,7 +254,9 @@ public final class SettingsWindow extends JFrame {
             case BEEP -> new BeepPage(this::setStatus, input);
             case ACCESSIBILITY -> new AccessibilityPage(this::setStatus, stores.accessibility(), input,
                     () -> openControl(SettingsCategory.FONT), () -> openControl(SettingsCategory.MOUSE));
-            case DISPLAY -> new DisplayPage(this::setStatus, system.displays(), stores.display());
+            case DISPLAY -> new DisplayPage(this::setStatus, system.displays(), stores.display(),
+                    new ScaleStore(stores.display().file().resolveSibling(ScaleStore.FILE_NAME)),
+                    () -> Thread.ofVirtual().name("xsettings").start(applier::syncToolkits));
             case SCREEN -> new ScreenPage(this::setStatus, stores.screen());
             case POWER -> new PowerPage(this::setStatus, stores.power(), system.power(), system.battery());
             case WINDOW -> new WindowPage(this::setStatus, stores.window());

@@ -91,20 +91,54 @@ public class X11EwmhHelper implements AutoCloseable {
         return rootWindow;
     }
 
+    // --8<-- [start:logical-size]
     /**
-     * The width of the root window as the server has it now. Xlib's DisplayWidth keeps the size the connection
-     * was opened with, so it would miss a change made with xrandr (Settings &gt; Display).
+     * The width of the root window as the server has it now, in Swing's units: on a desktop scaled by a whole
+     * factor (Settings &gt; Display &gt; Scale, {@code -Dsun.java2d.uiScale=2}) a panel places its windows in
+     * units of two screen pixels. Xlib's DisplayWidth keeps the size the connection was opened with, so it would
+     * miss a change made with xrandr (Settings &gt; Display).
      */
     public int screenWidth() {
+        return (int) Math.ceil(devicePixelWidth() / uiScale());
+    }
+
+    /** The height of the root window as the server has it now, in Swing's units; see {@link #screenWidth()}. */
+    public int screenHeight() {
+        return (int) Math.ceil(devicePixelHeight() / uiScale());
+    }
+
+    /** The width of the root window in screen pixels. */
+    public int devicePixelWidth() {
         LibX11.XWindowAttributes root = rootAttributes();
         return root != null ? root.width : x11.XDisplayWidth(display, screen);
     }
 
-    /** The height of the root window as the server has it now; see {@link #screenWidth()}. */
-    public int screenHeight() {
+    /** The height of the root window in screen pixels. */
+    public int devicePixelHeight() {
         LibX11.XWindowAttributes root = rootAttributes();
         return root != null ? root.height : x11.XDisplayHeight(display, screen);
     }
+
+    /**
+     * How many screen pixels one unit of Swing covers: Java's own scale ({@code sun.java2d.uiScale}), 1 when no
+     * scale is set or no screen is there.
+     */
+    public static double uiScale() {
+        try {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return 1;
+            double scale = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                    .getDefaultConfiguration().getDefaultTransform().getScaleX();
+            return scale > 0 ? scale : 1;
+        } catch (RuntimeException | Error e) {
+            return 1;
+        }
+    }
+
+    /** A length in Swing's units as screen pixels, for the window manager's struts. */
+    private static int device(int units) {
+        return (int) Math.round(units * uiScale());
+    }
+    // --8<-- [end:logical-size]
 
     private LibX11.XWindowAttributes rootAttributes() {
         LibX11.XWindowAttributes attrs = new LibX11.XWindowAttributes();
@@ -308,6 +342,9 @@ public class X11EwmhHelper implements AutoCloseable {
 
     // --8<-- [start:dock]
     public void setDockProperties(long win, int screenW, int screenH, int dockH) {
+        // The panels pass Swing's units; the window manager counts screen pixels.
+        screenW = devicePixelWidth();
+        dockH = device(dockH);
         // 1. _NET_WM_WINDOW_TYPE = _NET_WM_WINDOW_TYPE_DOCK
         Memory typeMem = new Memory(NativeLong.SIZE);
         typeMem.setNativeLong(0, netWmWindowTypeDock);
@@ -340,6 +377,8 @@ public class X11EwmhHelper implements AutoCloseable {
      * strut of {@code barH} pixels, so that the window manager keeps windows below it.
      */
     public void setTopDockProperties(long win, int screenW, int barH) {
+        screenW = devicePixelWidth();
+        barH = device(barH);
         Memory typeMem = new Memory(NativeLong.SIZE);
         typeMem.setNativeLong(0, netWmWindowTypeDock);
         x11.XChangeProperty(display, new NativeLong(win), netWmWindowType, xaAtomAtom, 32, LibX11.PropModeReplace, typeMem, 1);

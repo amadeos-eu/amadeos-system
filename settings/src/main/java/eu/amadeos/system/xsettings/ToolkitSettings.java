@@ -2,6 +2,7 @@ package eu.amadeos.system.xsettings;
 
 import eu.amadeos.commons.swing.AmadeUI;
 import eu.amadeos.commons.theme.DesktopTheme;
+import eu.amadeos.system.display.DisplayScale;
 import eu.amadeos.system.input.PointerSettings;
 
 import java.util.LinkedHashMap;
@@ -10,8 +11,8 @@ import java.util.Map;
 
 /**
  * What the desktop's Settings hand to the other toolkits (GTK 3 and 4, Java's AWT, Qt with its GTK platform theme):
- * the GTK theme that goes with the desktop's colours, the mouse pointer, the font size, smooth text and the
- * double-click time. {@link #xsettingsdConfig()} is the configuration of the XSETTINGS daemon xsettingsd, which
+ * the GTK theme that goes with the desktop's colours, the mouse pointer, the font size, smooth text, the
+ * double-click time and the scale of Settings &gt; Display. {@link #xsettingsdConfig()} is the configuration of the XSETTINGS daemon xsettingsd, which
  * running programs follow at once; {@link #gtkIni()} the same for the {@code settings.ini} of GTK, read by programs
  * that start while no daemon runs. Pure, so it can be tested.
  *
@@ -20,17 +21,19 @@ import java.util.Map;
  * @param pointer       Settings &gt; Mouse &gt; Pointer
  * @param fontPoints    the size of the user interface font in points, from Settings &gt; Font
  * @param doubleClickMs Settings &gt; Mouse, the time between the two clicks of a double click
+ * @param scale         Settings &gt; Display &gt; Scale in effect
  */
 public record ToolkitSettings(String gtkTheme, boolean dark, PointerSettings pointer, int fontPoints,
-                             int doubleClickMs) {
+                             int doubleClickMs, DisplayScale scale) {
 
     /** The size of GTK's own default font, "Sans 10", which matches Settings &gt; Font's middle size. */
     static final int GTK_DEFAULT_POINTS = 10;
 
     /** The settings for a desktop theme (look, palette, font size), the pointer and the double-click time. */
-    public static ToolkitSettings of(DesktopTheme theme, PointerSettings pointer, int doubleClickMs) {
+    public static ToolkitSettings of(DesktopTheme theme, PointerSettings pointer, int doubleClickMs,
+                                     DisplayScale scale) {
         return new ToolkitSettings(gtkTheme(theme), theme.isDark(), pointer,
-                Math.round(GTK_DEFAULT_POINTS * AmadeUI.fontScale(theme.fontSize())), doubleClickMs);
+                Math.round(GTK_DEFAULT_POINTS * AmadeUI.fontScale(theme.fontSize())), doubleClickMs, scale);
     }
 
     // --8<-- [start:gtk-theme]
@@ -73,6 +76,11 @@ public record ToolkitSettings(String gtkTheme, boolean dark, PointerSettings poi
         s.put("Xft/HintStyle", "hintslight");
         s.put("Xft/RGBA", "none");
         s.put("Net/DoubleClickTime", doubleClickMs);
+        // Settings > Display > Scale: GTK draws its windows at the whole factor and its text at the rest; the
+        // resolutions are in 1024ths of a dot per inch.
+        s.put("Gdk/WindowScalingFactor", scale.factor());
+        s.put("Gdk/UnscaledDPI", scale.gtkUnscaledDpi() * 1024);
+        s.put("Xft/DPI", scale.xftDpi() * 1024);
         return s;
     }
     // --8<-- [end:xsettingsd]
@@ -90,6 +98,7 @@ public record ToolkitSettings(String gtkTheme, boolean dark, PointerSettings poi
         ini.put("gtk-xft-hintstyle", "hintslight");
         ini.put("gtk-xft-rgba", "none");
         ini.put("gtk-double-click-time", Integer.toString(doubleClickMs));
+        ini.put("gtk-xft-dpi", Integer.toString(scale.xftDpi() * 1024));
         return ini;
     }
 

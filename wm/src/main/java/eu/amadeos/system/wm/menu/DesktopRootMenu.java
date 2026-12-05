@@ -79,7 +79,9 @@ public final class DesktopRootMenu {
                     invoker.setAlwaysOnTop(true);
                     invoker.setSize(1, 1);
                 }
-                invoker.setLocation(screenX, screenY);
+                // Root coordinates are screen pixels; Swing places windows in its own units (a scaled desktop).
+                double scale = eu.amadeos.system.base.x11.X11EwmhHelper.uiScale();
+                invoker.setLocation((int) Math.round(screenX / scale), (int) Math.round(screenY / scale));
                 if (!invoker.isVisible()) {
                     invoker.setVisible(true);
                 }

@@ -357,6 +357,11 @@ class SettingsWindowTest {
         int toolkitSyncs;
 
         @Override
+        protected int scaleFactor() {
+            return 1;
+        }
+
+        @Override
         public void syncToolkits() {
             toolkitSyncs++;
         }
