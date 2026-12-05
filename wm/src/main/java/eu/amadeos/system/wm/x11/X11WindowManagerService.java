@@ -1151,6 +1151,27 @@ public final class X11WindowManagerService implements AutoCloseable {
         x11.XFlush(display);
     }
 
+    /**
+     * Whether a ConfigureRequest asks to come to the top ({@code Above} without a sibling), as Java's
+     * {@code Window.toFront()} and {@code XRaiseWindow} do. A program that is started a second time brings its
+     * open window to the front that way instead of opening another.
+     */
+    static boolean isRaiseRequest(long valueMask, int stackMode) {
+        return (valueMask & LibX11.CWStackMode) != 0 && (valueMask & LibX11.CWSibling) == 0 && stackMode == 0;
+    }
+
+    /** A program raises its own window: show its workspace, make it active and end the busy cursor. */
+    private void activateOnRequest(long win) {
+        FrameWindow frame = clientToFrame.get(win);
+        if (frame == null || frame.isMinimized()) return;
+        int desktop = getClientDesktop(win);
+        if (desktop != currentDesktop && !isSticky(desktop)) switchDesktop(desktop);
+        focusClient(win);
+        // The second start announced a launch, but no new window comes.
+        endBusy();
+        LOGGER.info(() -> "Raise request activated " + win);
+    }
+
     private void endBusy() {
         if (busyUntil == 0) {
             return;
@@ -2485,6 +2506,7 @@ public final class X11WindowManagerService implements AutoCloseable {
 
                     core.registry().updateGeometry(win, new WindowGeometry(frameX, frameY, frameW, frameH));
                     x11.XFlush(display);
+                    if (isRaiseRequest(mask, cfg.detail)) activateOnRequest(win);
                 } else {
                     LibX11.XWindowChanges changes = new LibX11.XWindowChanges();
                     changes.x = cfg.x;
