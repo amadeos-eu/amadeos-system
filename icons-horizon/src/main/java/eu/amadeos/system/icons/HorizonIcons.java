@@ -441,6 +441,19 @@ public final class HorizonIcons {
             p.poly(false, 40, 50, 40, 34, 52, 34, 52, 42, 58, 42, 58, 34, 70, 34, 70, 42, 76, 42, 76, 34, 88, 34, 88, 50);
             p.rect(58, 76, 12, 24, 5);
         });
+        app("amade-reef-game", 0x2FA6C8, 0x145F80, p -> {
+            // A serpent of segments above a coral, and the sub on the sea floor shooting up.
+            p.circle(32, 34, 9);
+            p.circle(50, 40, 9);
+            p.circle(70, 48, 11);
+            p.dot(74, 45, 3);
+            p.dot(34, 94, 6);
+            p.dot(46, 90, 6);
+            p.dot(39, 80, 6);
+            p.path("M 72 102 Q 72 90 86 90 Q 100 90 100 102 Z");
+            p.line(86, 90, 86, 80);
+            p.line(86, 72, 86, 66);
+        });
         app("amade-blast-game", 0xE9663E, 0xA82E1E, p -> {
             p.circle(58, 72, 26);
             p.path("M 76 52 Q 84 40 94 40");
