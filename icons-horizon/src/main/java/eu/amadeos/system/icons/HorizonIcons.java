@@ -412,6 +412,13 @@ public final class HorizonIcons {
             p.rect(58, 40, 40, 56, 6);
             p.path("M 78 58 Q 70 66 78 78 Q 86 66 78 58 Z");
         });
+        app("amade-mahjong-game", 0x34B39A, 0x16705E, p -> {
+            // One tile with its thickness and a ring of the dots suit.
+            p.rect(34, 24, 52, 70, 9);
+            p.path("M 92 32 L 92 94 Q 92 102 84 102 L 42 102");
+            p.circle(60, 59, 15);
+            p.circle(60, 59, 6);
+        });
         app("amade-maze-game", 0x9A6ED6, 0x5E3A9E, p -> {
             p.rect(28, 28, 72, 72, 6);
             p.poly(false, 28, 46, 64, 46, 64, 64);
