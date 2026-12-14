@@ -1416,11 +1416,7 @@ public final class X11WindowManagerService implements AutoCloseable {
             targetFrame.setMinimized(false);
             x11.XMapWindow(display, targetFrame.frameWindow());
             x11.XDeleteProperty(display, new NativeLong(win), netWmState);
-
-            Memory wmStateMem = new Memory(NativeLong.SIZE * 2);
-            wmStateMem.setNativeLong(0, new NativeLong(LibX11.NormalState));
-            wmStateMem.setNativeLong(NativeLong.SIZE, new NativeLong(0));
-            x11.XChangeProperty(display, new NativeLong(win), wmState, wmState, 32, LibX11.PropModeReplace, wmStateMem, 2);
+            setIcccmState(win, LibX11.NormalState);
 
             targetFrame.render();
             targetFrame.blit(display, gc, screen);
@@ -1454,6 +1450,14 @@ public final class X11WindowManagerService implements AutoCloseable {
             }
         }
         x11.XFlush(display);
+    }
+
+    /** Sets the ICCCM WM_STATE property (NormalState or IconicState, no icon window) of a client window. */
+    private void setIcccmState(long win, int state) {
+        Memory wmStateMem = new Memory(NativeLong.SIZE * 2);
+        wmStateMem.setNativeLong(0, new NativeLong(state));
+        wmStateMem.setNativeLong(NativeLong.SIZE, new NativeLong(0));
+        x11.XChangeProperty(display, new NativeLong(win), wmState, wmState, 32, LibX11.PropModeReplace, wmStateMem, 2);
     }
 
     private void grabWindowButtons(long win) {
@@ -1860,6 +1864,10 @@ public final class X11WindowManagerService implements AutoCloseable {
 
         // Map client window
         x11.XMapWindow(display, new NativeLong(clientWin));
+        // ICCCM 4.1.3.1: a managed window carries WM_STATE. Drag and drop finds the program's window inside
+        // our frame by this property (GTK's and Java's XDND look for it below the frame); without it the drop
+        // target is the frame, which has no XdndAware, and every drag in Firefox or GIMP ends in nothing.
+        setIcccmState(clientWin, LibX11.NormalState);
 
         // Map frame only if on current desktop or sticky
         if (targetDesktop == currentDesktop || isSticky(targetDesktop)) {
@@ -3351,11 +3359,7 @@ public final class X11WindowManagerService implements AutoCloseable {
         stateMem.setNativeLong(0, netWmStateHidden);
         x11.XChangeProperty(display, new NativeLong(clientWin), netWmState, xaAtomAtom, 32, LibX11.PropModeReplace, stateMem, 1);
 
-        // Set ICCCM WM_STATE = IconicState
-        Memory wmStateMem = new Memory(NativeLong.SIZE * 2);
-        wmStateMem.setNativeLong(0, new NativeLong(LibX11.IconicState));
-        wmStateMem.setNativeLong(NativeLong.SIZE, new NativeLong(0));
-        x11.XChangeProperty(display, new NativeLong(clientWin), wmState, wmState, 32, LibX11.PropModeReplace, wmStateMem, 2);
+        setIcccmState(clientWin, LibX11.IconicState);
 
         if (activeWindow == clientWin) {
             activeWindow = 0;
