@@ -90,6 +90,41 @@ class X11WindowManagerIntegrationTest {
         }
     }
 
+    /**
+     * A managed window carries ICCCM WM_STATE (Normal, Iconic when minimized). Drag and drop needs it: GTK
+     * (Firefox) and Java look below our frame for the window with WM_STATE to find the drop target.
+     */
+    @Test
+    void aManagedWindowCarriesWmStateForDragAndDrop() throws Exception {
+        try (X11WindowManagerService wm = X11WindowManagerService.open(display)) {
+            Process client = new ProcessBuilder("xmessage", "-display", display, "-buttons", "OK:0", "WmStateTest").start();
+            try {
+                Thread.sleep(500);
+                wm.processPendingEvents();
+                long winId = wm.core().registry().snapshot().iterator().next().id();
+                FrameWindow frame = wm.getFrameForClient(winId);
+                assertNotNull(frame);
+
+                assertTrue(wmStateOf(winId).contains("Normal"), "New window must be in NormalState: " + wmStateOf(winId));
+                assertFalse(wmStateOf(frame.frameWindow().longValue()).contains("state:"), "The frame has no WM_STATE");
+
+                wm.minimizeWindow(frame);
+                assertTrue(wmStateOf(winId).contains("Iconic"), "Minimized window must be in IconicState");
+            } finally {
+                client.destroyForcibly();
+            }
+        }
+    }
+
+    /** What xprop says about a window's WM_STATE. */
+    private String wmStateOf(long win) throws Exception {
+        Process p = new ProcessBuilder("xprop", "-display", display, "-id", Long.toString(win), "WM_STATE")
+                .redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes());
+        p.waitFor(5, TimeUnit.SECONDS);
+        return out;
+    }
+
     @Test
     void quickAltTabGoesBackToThePreviousWindow() throws Exception {
         try (X11WindowManagerService wm = X11WindowManagerService.open(display)) {
